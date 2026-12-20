@@ -5,7 +5,13 @@ export type FailureKind =
   | "rate_limited"
   /** Temporary provider failure (5xx, timeout, network): try the next one. */
   | "transient"
-  /** Our request is wrong (bad input, auth, unsupported option): stop, retrying elsewhere hides a bug. */
+  /**
+   * This link is set up wrong (invalid key, retired or unknown model, no access):
+   * skip it for a long time and log loudly. Free model IDs churn, so one bad link
+   * must not take the whole chain down.
+   */
+  | "misconfigured"
+  /** Our request itself is wrong (malformed input): stop, retrying elsewhere hides a bug. */
   | "fatal";
 
 export interface ClassifiedFailure {
@@ -15,6 +21,9 @@ export interface ClassifiedFailure {
 }
 
 const QUOTA_PATTERN = /quota|rate.?limit|resource.?exhausted|too many requests/i;
+/** 400 bodies that point at the key or model, not at our input (e.g. Gemini's API_KEY_INVALID). */
+const CONFIG_PATTERN =
+  /api[ _-]?key|unauthori[sz]ed|permission|model.{0,40}(not (found|exist|supported|available)|decommission|deprecat|retired)|(invalid|unknown|unsupported) model|no endpoints found/i;
 
 function readRetryAfter(headers: Record<string, string> | undefined): number | undefined {
   const value = headers?.["retry-after"] ?? headers?.["Retry-After"];
@@ -29,15 +38,22 @@ export function classifyFailure(error: unknown): ClassifiedFailure {
   if (APICallError.isInstance(error)) {
     const status = error.statusCode;
     const retryAfterMs = readRetryAfter(error.responseHeaders);
-    if (status === 429 || QUOTA_PATTERN.test(error.message)) {
-      return { kind: "rate_limited", retryAfterMs };
-    }
-    // Some providers send 402/403 when a free quota is used up.
-    if ((status === 402 || status === 403) && QUOTA_PATTERN.test(error.responseBody ?? "")) {
+    const text = `${error.message}\n${error.responseBody ?? ""}`;
+    // Some providers report an exhausted free quota as 400, 402 or 403 instead of 429.
+    if (status === 429 || QUOTA_PATTERN.test(text)) {
       return { kind: "rate_limited", retryAfterMs };
     }
     if (status === undefined || status >= 500 || status === 408 || error.isRetryable) {
       return { kind: "transient" };
+    }
+    if (
+      status === 401 ||
+      status === 402 ||
+      status === 403 ||
+      status === 404 ||
+      CONFIG_PATTERN.test(text)
+    ) {
+      return { kind: "misconfigured" };
     }
     return { kind: "fatal" };
   }

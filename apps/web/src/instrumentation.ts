@@ -6,9 +6,6 @@ export async function register() {
 
   assertCoreEnv();
   const ai = createAiRouter({ env: process.env }).availability();
-  console.info(
-    `${formatEnvReport(envReport)}\n  [${ai.fast ? "on" : "off"}]  llm (fast chain)\n  [${
-      ai.smart ? "on" : "off"
-    }]  llm (smart chain)`,
-  );
+  const llmLines = Object.entries(ai).map(([task, on]) => `  [${on ? "on" : "off"}]  llm:${task}`);
+  console.info([formatEnvReport(envReport), ...llmLines].join("\n"));
 }

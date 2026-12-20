@@ -3,7 +3,13 @@ import { loadEnvConfig } from "@next/env";
 import type { NextConfig } from "next";
 
 // One .env at the monorepo root serves every app and package.
-loadEnvConfig(path.resolve(import.meta.dirname, "../.."));
+// forceReload: Next has already loaded (and cached) env files from apps/web by the time this runs.
+loadEnvConfig(
+  path.resolve(import.meta.dirname, "../.."),
+  process.env.NODE_ENV !== "production",
+  { info: () => {}, error: console.error },
+  true,
+);
 
 const securityHeaders = [
   { key: "X-Content-Type-Options", value: "nosniff" },

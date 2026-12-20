@@ -137,6 +137,8 @@ DevConnect's AI layer can use any provider with a free tier. It tries each model
 
 Free-tier limits change often. Check each provider's own rate-limit page rather than trusting any blog's numbers.
 
+**Private repos and `LLM_CHAIN_PRIVATE`.** Free tiers (Gemini's included) may use your prompts to train or improve models. DevConnect never sends private repo code to the regular chains. Code from private repos is only reviewed by models listed in `LLM_CHAIN_PRIVATE`, which should contain only providers or paid plans whose terms say prompts are not used for training. Leave it empty and private repos are still analyzed, from metadata, languages, dependencies and activity, but no code is sent to an LLM.
+
 **Embeddings are pinned.** `EMBEDDING_MODEL` and `EMBEDDING_DIMENSIONS` decide the vector size stored in the database. Don't change them casually: switching means re-computing every stored embedding (we'll have a script for that).
 
 ## 7. Inngest: background jobs (phase 2)

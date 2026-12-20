@@ -4,8 +4,12 @@ import { MemoryCooldownStore, type CooldownStore } from "./cooldown";
 import { AllModelsUnavailableError, classifyFailure, type Attempt } from "./errors";
 import { createLanguageModel, PROVIDER_KEY_ENV, type ProviderId } from "./providers";
 
-/** Named workloads. Each maps to its own fallback chain so cheap tasks never burn the best quota. */
-export type AiTask = "fast" | "smart";
+/**
+ * Named workloads, each with its own fallback chain so cheap tasks never burn the best quota.
+ * `private` is for content users have not made public (private repo code, DMs). Its chain must
+ * list only providers whose terms say prompts are not used for training. Free tiers often are.
+ */
+export type AiTask = "fast" | "smart" | "private";
 
 export interface AiRouterOptions {
   /** Usually `process.env`. Passed in so the router is testable and never reads globals itself. */
@@ -16,6 +20,8 @@ export interface AiRouterOptions {
   rateLimitCooldownMs?: number;
   /** Short pause for a model after a transient failure, so a flapping provider is skipped briefly. */
   transientCooldownMs?: number;
+  /** Long pause for a link with a bad key or retired model, so we stop paying a round trip for it. */
+  misconfiguredCooldownMs?: number;
   /** Builds the model object; overridable in tests. */
   modelFactory?: (provider: ProviderId, model: string, apiKey: string) => LanguageModel;
   onAttempt?: (task: AiTask, attempt: Attempt) => void;
@@ -33,14 +39,19 @@ export function chainsFromEnv(
   return {
     fast: parseChain(env.LLM_CHAIN_FAST),
     smart: parseChain(env.LLM_CHAIN_SMART ?? env.LLM_CHAIN_FAST),
+    // Deliberately no fallback to the other chains: empty means "no private-safe model".
+    private: parseChain(env.LLM_CHAIN_PRIVATE),
   };
 }
 
 export function createAiRouter(options: AiRouterOptions) {
   const chains = { ...chainsFromEnv(options.env), ...options.chains };
   const cooldowns = options.cooldowns ?? new MemoryCooldownStore();
-  const rateLimitCooldownMs = options.rateLimitCooldownMs ?? 60_000;
-  const transientCooldownMs = options.transientCooldownMs ?? 10_000;
+  const cooldownMs = {
+    rate_limited: options.rateLimitCooldownMs ?? 60_000,
+    transient: options.transientCooldownMs ?? 10_000,
+    misconfigured: options.misconfiguredCooldownMs ?? 30 * 60_000,
+  };
   const modelFactory = options.modelFactory ?? createLanguageModel;
 
   function apiKeyFor(provider: ProviderId): string | undefined {
@@ -49,8 +60,8 @@ export function createAiRouter(options: AiRouterOptions) {
   }
 
   /**
-   * Runs `fn` with the first usable model of the task's chain. On rate limits or
-   * transient failures it moves to the next model; on a fatal error it rethrows.
+   * Runs `fn` with the first usable model of the task's chain. Rate limits, transient
+   * failures and misconfigured links move on to the next model; a fatal error rethrows.
    */
   async function run<T>(task: AiTask, fn: (ctx: ModelContext) => Promise<T>): Promise<T> {
     const attempts: Attempt[] = [];
@@ -81,8 +92,8 @@ export function createAiRouter(options: AiRouterOptions) {
         await cooldowns.coolDown(
           key,
           failure.kind === "rate_limited"
-            ? (failure.retryAfterMs ?? rateLimitCooldownMs)
-            : transientCooldownMs,
+            ? (failure.retryAfterMs ?? cooldownMs.rate_limited)
+            : cooldownMs[failure.kind],
         );
       }
     }
@@ -106,10 +117,8 @@ export function createAiRouter(options: AiRouterOptions) {
 
   /** Which tasks have at least one model with a key. Feeds the startup feature report. */
   function availability(): Record<AiTask, boolean> {
-    return {
-      fast: chains.fast.some((l) => apiKeyFor(l.provider)),
-      smart: chains.smart.some((l) => apiKeyFor(l.provider)),
-    };
+    const has = (task: AiTask) => chains[task].some((l) => apiKeyFor(l.provider) !== undefined);
+    return { fast: has("fast"), smart: has("smart"), private: has("private") };
   }
 
   return { run, text, availability };
