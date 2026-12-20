@@ -391,6 +391,7 @@ describe("planCollection", () => {
       dependencies: ["npm:react"],
     });
     expect(plan.reused[0]).not.toHaveProperty("analyzedAt");
+    expect(plan.reused[0]?.readAt).toBe("2026-12-15T00:00:00Z");
   });
 
   it("re-reads everything on a full run", () => {

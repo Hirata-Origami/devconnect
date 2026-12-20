@@ -44,52 +44,51 @@ export async function saveAnalysis(
 ): Promise<{ repos: number; skills: number }> {
   const skills = scoreSkills(repos, now);
   const db = getDb();
-  await db.$transaction([
-    db.gitHubRepo.deleteMany({
-      where: { profileId, id: { notIn: repos.map((r) => BigInt(r.id)) } },
-    }),
-    ...repos.map((r) => {
-      const data = {
-        profileId,
-        fullName: r.fullName,
-        private: r.private,
-        fork: r.fork,
-        archived: r.archived,
-        description: r.description,
-        topics: r.topics,
-        primaryLanguage: r.primaryLanguage,
-        languages: r.languages,
-        stars: r.stars,
-        pushedAt: r.pushedAt ? new Date(r.pushedAt) : null,
-        defaultBranch: r.defaultBranch,
-        userCommits: r.userCommits,
-        totalCommits: r.totalCommits,
-        dependencies: r.dependencies,
-        // Reused repos keep their old read time, so they're re-read once they change.
-        ...(freshIds.has(r.id) ? { analyzedAt: now } : {}),
-      };
-      return db.gitHubRepo.upsert({
-        where: { id: BigInt(r.id) },
-        create: { id: BigInt(r.id), ...data, analyzedAt: now },
-        update: data,
-      });
-    }),
-    db.skill.deleteMany({ where: { profileId, source: "github" } }),
-    db.skill.createMany({
-      data: skills.map((s) => ({
-        profileId,
-        name: s.name,
-        kind: s.kind,
-        band: s.band,
-        score: s.score,
-        evidence: s.evidence as unknown as object,
-        source: "github",
-      })),
-    }),
-    db.gitHubConnection.update({
-      where: { profileId },
-      data: { analysisStatus: "DONE", analysisError: null, analyzedAt: now },
-    }),
-  ]);
+  // Five bulk statements, not one per repo: the database can be a long round trip away,
+  // and a per-repo upsert loop blew the transaction timeout at 26 repos.
+  await db.$transaction(
+    [
+      db.gitHubRepo.deleteMany({ where: { profileId } }),
+      db.gitHubRepo.createMany({
+        data: repos.map((r) => ({
+          id: BigInt(r.id),
+          profileId,
+          fullName: r.fullName,
+          private: r.private,
+          fork: r.fork,
+          archived: r.archived,
+          description: r.description,
+          topics: r.topics,
+          primaryLanguage: r.primaryLanguage,
+          languages: r.languages,
+          stars: r.stars,
+          pushedAt: r.pushedAt ? new Date(r.pushedAt) : null,
+          defaultBranch: r.defaultBranch,
+          userCommits: r.userCommits,
+          totalCommits: r.totalCommits,
+          dependencies: r.dependencies,
+          // Reused repos keep their old read time, so they're read again once they change.
+          analyzedAt: !freshIds.has(r.id) && r.readAt ? new Date(r.readAt) : now,
+        })),
+      }),
+      db.skill.deleteMany({ where: { profileId, source: "github" } }),
+      db.skill.createMany({
+        data: skills.map((s) => ({
+          profileId,
+          name: s.name,
+          kind: s.kind,
+          band: s.band,
+          score: s.score,
+          evidence: s.evidence as unknown as object,
+          source: "github",
+        })),
+      }),
+      db.gitHubConnection.update({
+        where: { profileId },
+        data: { analysisStatus: "DONE", analysisError: null, analyzedAt: now },
+      }),
+    ],
+    { timeout: 20_000 },
+  );
   return { repos: repos.length, skills: skills.length };
 }

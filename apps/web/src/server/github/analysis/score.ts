@@ -38,7 +38,7 @@ const FRAMEWORK_FACTOR = 0.6;
 const RECENCY_HALF_LIFE_YEARS = 1.5;
 const MIN_RECENCY = 0.15;
 const MIN_SCORE = 0.3;
-const MAX_SKILLS = 25;
+const MAX_SKILLS = 40;
 const MAX_EVIDENCE = 3;
 
 /**

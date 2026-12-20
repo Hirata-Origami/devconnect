@@ -8,6 +8,9 @@ import { linkGitHub } from "../auth/actions";
 import { reanalyzeGitHub } from "./actions";
 import { RefreshWhileWorking } from "./refresh-while-working";
 
+/** Skills shown before "Show all": enough to read at a glance. */
+const TOP_SKILLS = 12;
+
 const NOTICES: Record<string, string> = {
   link: "Linking didn't finish. Try again.",
   other_account:
@@ -160,7 +163,19 @@ export async function GitHubSection({
       )}
 
       {skills.length > 0 ? (
-        <SkillBands skills={skills as unknown as SkillBandItem[]} />
+        <div className="flex flex-col gap-5">
+          <SkillBands skills={(skills as unknown as SkillBandItem[]).slice(0, TOP_SKILLS)} />
+          {skills.length > TOP_SKILLS && (
+            <details className="group flex flex-col gap-5">
+              <summary className="text-ink-quiet hover:text-ink min-h-11 cursor-pointer content-center text-sm font-semibold">
+                Show all {skills.length} skills
+              </summary>
+              <div className="pt-3">
+                <SkillBands skills={(skills as unknown as SkillBandItem[]).slice(TOP_SKILLS)} />
+              </div>
+            </details>
+          )}
+        </div>
       ) : (
         !working && (
           <p className="text-ink-quiet text-sm leading-relaxed">

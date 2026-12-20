@@ -28,9 +28,9 @@ export function planCollection(
     if (changed) {
       toCollect.push(repo);
     } else {
-      const facts: CollectedRepo & { analyzedAt?: string } = { ...prev, ...repo };
-      delete facts.analyzedAt;
-      reused.push(facts);
+      const { analyzedAt, ...facts } = prev;
+      // readAt keeps the old read time, so the repo is read again once it changes.
+      reused.push({ ...facts, ...repo, readAt: analyzedAt });
     }
   }
   return { toCollect, reused };

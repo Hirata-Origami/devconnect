@@ -24,7 +24,10 @@ export interface ListedRepo {
   defaultBranch: string;
 }
 
-export interface CollectedRepo extends ListedRepo, RepoFacts {}
+export interface CollectedRepo extends ListedRepo, RepoFacts {
+  /** Set on facts reused from an earlier run: when they were read. */
+  readAt?: string;
+}
 
 export async function listInstallationRepos(octokit: Octokit): Promise<ListedRepo[]> {
   const repos = await octokit.paginate("GET /installation/repositories", { per_page: 100 });
