@@ -37,3 +37,10 @@ Thumbs.db
 
 # vercel
 .vercel/
+
+# prisma generated client
+packages/db/src/generated/
+
+# playwright
+apps/web/test-results/
+apps/web/playwright-report/

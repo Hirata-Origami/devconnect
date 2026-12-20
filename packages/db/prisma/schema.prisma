@@ -1,0 +1,66 @@
+// DevConnect database schema.
+//
+// Every app table lives in the "app" Postgres schema. Supabase's Data API only exposes
+// "public" (and the browser holds the publishable key), so nothing here is reachable
+// from the browser. Authorization happens in the server code; RLS is still enabled on
+// every table with no policies, as a deny-all backstop (see scripts/check-rls.mjs).
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated"
+}
+
+datasource db {
+  provider = "postgresql"
+  schemas  = ["app"]
+}
+
+/// 13-17 get restricted mode (no DMs from adults they aren't connected to, limited discovery).
+/// Under 13 is never stored: sign-up is refused and the auth user deleted.
+enum AgeBand {
+  TEEN
+  ADULT
+
+  @@schema("app")
+}
+
+enum Availability {
+  /// Actively looking for a project or teammates.
+  LOOKING
+  /// Open to the right project.
+  OPEN
+  /// Not taking on anything new.
+  BUSY
+
+  @@schema("app")
+}
+
+model Profile {
+  /// Same id as the Supabase auth user (auth.users.id).
+  id           String       @id @db.Uuid
+  /// Lowercase, 3-30 chars, letters/digits/hyphen. Used in URLs: /u/<handle>.
+  handle       String       @unique
+  displayName  String
+  headline     String?
+  bio          String?
+  location     String?
+  /// IANA name, e.g. "Europe/Berlin". Used for matching on overlapping hours.
+  timezone     String?
+  avatarUrl    String?
+  websiteUrl   String?
+  /// Free-form roles the person works in: "frontend", "product design", "ml"...
+  roles        String[]
+  availability Availability @default(OPEN)
+  hoursPerWeek Int?
+  /// Creator mode: others can follow but not send connection requests.
+  followOnly   Boolean      @default(false)
+  /// Private. Kept only to move TEEN accounts to ADULT on their 18th birthday.
+  birthDate    DateTime     @db.Date
+  ageBand      AgeBand
+  onboardedAt  DateTime     @default(now())
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+
+  @@index([ageBand, birthDate])
+  @@schema("app")
+}

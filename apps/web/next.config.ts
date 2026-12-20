@@ -24,7 +24,7 @@ const nextConfig: NextConfig = {
   partialPrefetching: true,
   reactCompiler: true,
   poweredByHeader: false,
-  transpilePackages: ["@devconnect/ai"],
+  transpilePackages: ["@devconnect/ai", "@devconnect/db"],
   turbopack: {
     rules: {
       "*.css": {

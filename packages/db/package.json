@@ -1,0 +1,31 @@
+{
+  "name": "@devconnect/db",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "generate": "prisma generate",
+    "migrate:dev": "prisma migrate dev",
+    "migrate:deploy": "prisma migrate deploy",
+    "check:rls": "node --env-file-if-exists=../../.env scripts/check-rls.mjs",
+    "studio": "prisma studio",
+    "typecheck": "prisma generate && tsc --noEmit",
+    "postinstall": "prisma generate"
+  },
+  "dependencies": {
+    "@prisma/adapter-pg": "^7",
+    "@prisma/client": "^7",
+    "pg": "^8"
+  },
+  "devDependencies": {
+    "@devconnect/config": "workspace:*",
+    "@types/node": "^26",
+    "@types/pg": "^8",
+    "dotenv": "^17",
+    "prisma": "^7",
+    "typescript": "^5"
+  }
+}

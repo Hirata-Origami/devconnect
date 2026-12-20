@@ -1,3 +1,6 @@
+import Link from "next/link";
+import { button } from "@/components/ui";
+
 function OpenSeat({ role, detail }: { role: string; detail: string }) {
   return (
     <li className="flex flex-col items-center gap-2 text-center">
@@ -64,7 +67,12 @@ export default function Home() {
           Post a project and show which seats are open. Link your GitHub and your profile shows what
           you have actually built. Every suggestion tells you why.
         </p>
-        <p className="text-ink-quiet text-sm">In development. Sign-up opens with the beta.</p>
+        <div className="flex flex-wrap items-center gap-4">
+          <Link href="/login" className={button.primary}>
+            Sign in or create an account
+          </Link>
+          <span className="text-ink-quiet text-sm">Early beta</span>
+        </div>
       </section>
 
       <section

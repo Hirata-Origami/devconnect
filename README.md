@@ -19,6 +19,7 @@ A professional network for building projects together. Connect with people, foll
 ```
 apps/web            Next.js application
 packages/ai         LLM router: provider registry, fallback chains, cooldowns
+packages/db         Prisma schema, migrations, RLS check (tables live in the private "app" schema)
 packages/config     Shared TypeScript configuration
 docs/SETUP.md       How to get every API key
 ```
@@ -37,9 +38,12 @@ On startup the server prints which features are enabled and which variables are 
 
 ## Scripts
 
-| Command                                      | What it does                   |
-| -------------------------------------------- | ------------------------------ |
-| `pnpm dev`                                   | Run everything in development  |
-| `pnpm build`                                 | Production build               |
-| `pnpm lint` / `pnpm typecheck` / `pnpm test` | Quality gates (also run in CI) |
-| `pnpm format`                                | Format with Prettier           |
+| Command                                      | What it does                                                                         |
+| -------------------------------------------- | ------------------------------------------------------------------------------------ |
+| `pnpm dev`                                   | Run everything in development                                                        |
+| `pnpm build`                                 | Production build                                                                     |
+| `pnpm lint` / `pnpm typecheck` / `pnpm test` | Quality gates (also run in CI)                                                       |
+| `pnpm format`                                | Format with Prettier                                                                 |
+| `pnpm --filter @devconnect/web test:e2e`     | End-to-end tests against your Supabase project (creates and deletes throwaway users) |
+| `pnpm --filter @devconnect/db migrate:dev`   | Create and apply a migration                                                         |
+| `pnpm --filter @devconnect/db check:rls`     | Fail if any table lacks row level security                                           |
