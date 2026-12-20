@@ -3,7 +3,7 @@ import type { User } from "@supabase/supabase-js";
 import { button, card } from "@/components/ui";
 import { SkillBands, type SkillBandItem } from "@/components/skill-bands";
 import { installUrl, manageInstallationUrl } from "@/server/github/app";
-import { syncGitHubConnection } from "@/server/github/connection";
+import { isAnalysisWorking, syncGitHubConnection } from "@/server/github/connection";
 import { linkGitHub } from "../auth/actions";
 import { reanalyzeGitHub } from "./actions";
 import { RefreshWhileWorking } from "./refresh-while-working";
@@ -113,7 +113,7 @@ export async function GitHubSection({
     );
   }
 
-  const working = connection.analysisStatus === "QUEUED" || connection.analysisStatus === "RUNNING";
+  const working = isAnalysisWorking(connection);
   const skills = await getDb().skill.findMany({
     where: { profileId: profile.id, source: "github" },
     orderBy: { score: "desc" },

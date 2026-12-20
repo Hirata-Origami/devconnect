@@ -5,6 +5,9 @@ import { bandFor, repoWeight, scoreSkills, type RepoFacts } from "./analysis/sco
 import { checkInstallationOwner } from "./ownership";
 import { verifyWebhookSignature } from "./signature";
 import { planWebhook } from "./webhook-plan";
+import { classifyGitHubError } from "./failure";
+import { planCollection, type StoredRepo } from "./analysis/plan";
+import type { ListedRepo } from "./collect";
 
 const sign = (body: string, secret: string) =>
   `sha256=${createHmac("sha256", secret).update(body).digest("hex")}`;
@@ -295,5 +298,102 @@ describe("pickManifests", () => {
       1000,
     );
     expect(picked).toEqual([]);
+  });
+});
+
+describe("classifyGitHubError", () => {
+  const now = new Date("2026-12-20T12:00:00Z");
+  const err = (status: number, headers: Record<string, string> = {}) => ({
+    status,
+    response: { headers },
+  });
+
+  it("waits out primary rate limits until the reset time", () => {
+    const reset = String(now.getTime() / 1000 + 600);
+    expect(
+      classifyGitHubError(
+        err(403, { "x-ratelimit-remaining": "0", "x-ratelimit-reset": reset }),
+        "repo",
+        now,
+      ),
+    ).toEqual({ kind: "rate_limited", retryAt: new Date(now.getTime() + 600_000) });
+  });
+
+  it("honours retry-after on secondary rate limits and 429s", () => {
+    expect(classifyGitHubError(err(403, { "retry-after": "30" }), "list", now)).toEqual({
+      kind: "rate_limited",
+      retryAt: new Date(now.getTime() + 30_000),
+    });
+    expect(classifyGitHubError(err(429), "repo", now).kind).toBe("rate_limited");
+  });
+
+  it("skips a single repo that vanished or is blocked, without failing the run", () => {
+    for (const status of [403, 404, 409, 451]) {
+      expect(classifyGitHubError(err(status), "repo", now)).toEqual({ kind: "skip_repo" });
+    }
+  });
+
+  it("stops for good when the installation itself is gone", () => {
+    expect(classifyGitHubError(err(401), "repo", now).kind).toBe("revoked");
+    expect(classifyGitHubError(err(404), "auth", now).kind).toBe("revoked");
+    expect(classifyGitHubError(err(403), "list", now).kind).toBe("revoked");
+  });
+
+  it("retries server errors and network failures", () => {
+    expect(classifyGitHubError(err(502), "repo", now).kind).toBe("retry");
+    expect(classifyGitHubError(new Error("socket hang up"), "list", now).kind).toBe("retry");
+  });
+});
+
+describe("planCollection", () => {
+  const listed = (id: string, pushedAt: string, extra: Partial<ListedRepo> = {}): ListedRepo => ({
+    id,
+    owner: "ada",
+    name: `r${id}`,
+    fullName: `ada/r${id}`,
+    private: false,
+    fork: false,
+    archived: false,
+    description: null,
+    topics: [],
+    primaryLanguage: "TypeScript",
+    stars: 0,
+    pushedAt,
+    defaultBranch: "main",
+    ...extra,
+  });
+  const stored = (repo: ListedRepo, analyzedAt: string): StoredRepo => ({
+    ...repo,
+    languages: { TypeScript: 10 },
+    userCommits: 5,
+    totalCommits: 5,
+    dependencies: ["npm:react"],
+    analyzedAt,
+  });
+
+  const a = listed("1", "2026-12-01T00:00:00Z");
+  const b = listed("2", "2026-12-19T00:00:00Z");
+  const c = listed("3", "2026-12-10T00:00:00Z");
+  const db = [stored(a, "2026-12-15T00:00:00Z"), stored(b, "2026-12-15T00:00:00Z")];
+
+  it("reads only new repos and repos pushed since the last read", () => {
+    const plan = planCollection([a, b, c], db, false);
+    expect(plan.toCollect.map((r) => r.id)).toEqual(["2", "3"]);
+    expect(plan.reused.map((r) => r.id)).toEqual(["1"]);
+  });
+
+  it("reuses stored facts but takes fresh metadata from the listing", () => {
+    const renamed = { ...a, fullName: "ada/renamed", private: true };
+    const plan = planCollection([renamed], db, false);
+    expect(plan.reused[0]).toMatchObject({
+      fullName: "ada/renamed",
+      private: true,
+      dependencies: ["npm:react"],
+    });
+    expect(plan.reused[0]).not.toHaveProperty("analyzedAt");
+  });
+
+  it("re-reads everything on a full run", () => {
+    expect(planCollection([a, b, c], db, true).toCollect).toHaveLength(3);
   });
 });

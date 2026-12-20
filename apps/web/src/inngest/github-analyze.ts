@@ -1,16 +1,59 @@
 import { getDb } from "@devconnect/db";
-import { NonRetriableError } from "inngest";
-import { scoreSkills } from "@/server/github/analysis/score";
-import { getGitHubApp, httpStatus } from "@/server/github/app";
-import { collectRepo, listInstallationRepos, type CollectedRepo } from "@/server/github/collect";
+import { NonRetriableError, RetryAfterError } from "inngest";
+import { planCollection } from "@/server/github/analysis/plan";
+import { getGitHubApp } from "@/server/github/app";
+import {
+  collectRepo,
+  listInstallationRepos,
+  type CollectedRepo,
+  type ListedRepo,
+} from "@/server/github/collect";
+import { classifyGitHubError, type GitHubPhase } from "@/server/github/failure";
+import { loadStoredRepos, saveAnalysis } from "@/server/github/save";
 import { githubAnalyzeRequested, inngest } from "./client";
 
+/** Repos per step: each step is one short request to our server. */
 const CHUNK = 10;
+/** Repos read at once inside a step. Each makes 4 to 16 requests; GitHub dislikes bursts. */
+const PARALLEL_REPOS = 3;
+
+/** Turns a GitHub failure into the right Inngest outcome (or null: skip this repo). */
+function rethrow(error: unknown, phase: GitHubPhase): null {
+  const failure = classifyGitHubError(error, phase);
+  switch (failure.kind) {
+    case "skip_repo":
+      return null;
+    case "rate_limited":
+      throw new RetryAfterError("GitHub rate limit", failure.retryAt, { cause: error });
+    case "revoked":
+      throw new NonRetriableError("GitHub access revoked", { cause: error });
+    case "retry":
+      throw error;
+  }
+}
+
+async function mapLimit<T, R>(
+  items: T[],
+  limit: number,
+  fn: (item: T) => Promise<R>,
+): Promise<R[]> {
+  const out = new Array<R>(items.length);
+  let next = 0;
+  const worker = async () => {
+    while (next < items.length) {
+      const i = next++;
+      out[i] = await fn(items[i]!);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
+  return out;
+}
 
 /**
  * Reads a person's repositories through their installation and rebuilds their GitHub
  * skills. Deterministic: only metadata and manifest files are read, and nothing is
  * sent to an AI service, so private code never leaves GitHub and our database.
+ * Pushes re-read only the repos that changed; installs and "Read again" read all.
  */
 export const githubAnalyze = inngest.createFunction(
   {
@@ -42,95 +85,53 @@ export const githubAnalyze = inngest.createFunction(
         where: { profileId },
         data: { analysisStatus: "RUNNING", analysisError: null },
       });
-      return { installationId: Number(c.installationId), login: c.login };
+      return {
+        installationId: Number(c.installationId),
+        login: c.login,
+        // Debounce keeps only the latest event, so never-analyzed accounts always get a full read.
+        full: event.data.full || c.analyzedAt === null,
+      };
     });
     if (!connection) return { skipped: "no active installation" };
 
-    const installationOctokit = () =>
-      getGitHubApp().getInstallationOctokit(connection.installationId);
-    const guard = async <T>(fn: () => Promise<T>): Promise<T> => {
+    const installationOctokit = async () => {
       try {
-        return await fn();
+        return await getGitHubApp().getInstallationOctokit(connection.installationId);
       } catch (error) {
-        // Uninstalled or suspended while we ran: retrying can't help.
-        const status = httpStatus(error);
-        if (status === 401 || status === 403 || status === 404) {
-          throw new NonRetriableError(`GitHub access revoked (${status})`, { cause: error });
-        }
-        throw error;
+        throw rethrow(error, "auth");
       }
     };
 
-    const listed = await step.run("list-repos", () =>
-      guard(async () => listInstallationRepos(await installationOctokit())),
-    );
-
-    const collected: CollectedRepo[] = [];
-    for (let i = 0; i < listed.length; i += CHUNK) {
-      const chunk = listed.slice(i, i + CHUNK);
-      const result = await step.run(`collect-${i / CHUNK}`, () =>
-        guard(async () => {
-          const octokit = await installationOctokit();
-          return Promise.all(chunk.map((repo) => collectRepo(octokit, repo, connection.login)));
-        }),
-      );
-      collected.push(...result);
-    }
-
-    const summary = await step.run("save", async () => {
-      const skills = scoreSkills(collected);
-      const db = getDb();
-      const now = new Date();
-      await db.$transaction([
-        db.gitHubRepo.deleteMany({
-          where: { profileId, id: { notIn: collected.map((r) => BigInt(r.id)) } },
-        }),
-        ...collected.map((r) => {
-          const data = {
-            profileId,
-            fullName: r.fullName,
-            private: r.private,
-            fork: r.fork,
-            archived: r.archived,
-            description: r.description,
-            topics: r.topics,
-            primaryLanguage: r.primaryLanguage,
-            languages: r.languages,
-            stars: r.stars,
-            pushedAt: r.pushedAt ? new Date(r.pushedAt) : null,
-            defaultBranch: r.defaultBranch,
-            userCommits: r.userCommits,
-            totalCommits: r.totalCommits,
-            dependencies: r.dependencies,
-            analyzedAt: now,
-          };
-          return db.gitHubRepo.upsert({
-            where: { id: BigInt(r.id) },
-            create: { id: BigInt(r.id), ...data },
-            update: data,
-          });
-        }),
-        db.skill.deleteMany({ where: { profileId, source: "github" } }),
-        db.skill.createMany({
-          data: skills.map((s) => ({
-            profileId,
-            name: s.name,
-            kind: s.kind,
-            band: s.band,
-            score: s.score,
-            evidence: s.evidence as unknown as object,
-            source: "github",
-          })),
-        }),
-        db.gitHubConnection.update({
-          where: { profileId },
-          data: { analysisStatus: "DONE", analysisError: null, analyzedAt: now },
-        }),
-      ]);
-      return { repos: collected.length, skills: skills.length };
+    const plan = await step.run("plan", async () => {
+      let listed: ListedRepo[];
+      try {
+        listed = await listInstallationRepos(await installationOctokit());
+      } catch (error) {
+        throw rethrow(error, "list");
+      }
+      return planCollection(listed, await loadStoredRepos(profileId), connection.full);
     });
 
-    return summary;
+    const collected: CollectedRepo[] = [...plan.reused];
+    const freshIds: string[] = [];
+    for (let i = 0; i < plan.toCollect.length; i += CHUNK) {
+      const chunk = plan.toCollect.slice(i, i + CHUNK);
+      const result = await step.run(`collect-${i / CHUNK}`, async () => {
+        const octokit = await installationOctokit();
+        const repos = await mapLimit(chunk, PARALLEL_REPOS, async (repo) => {
+          try {
+            return await collectRepo(octokit, repo, connection.login);
+          } catch (error) {
+            return rethrow(error, "repo"); // null: deleted or blocked mid-run, leave it out
+          }
+        });
+        return repos.filter((r): r is CollectedRepo => r !== null);
+      });
+      collected.push(...result);
+      freshIds.push(...result.map((r) => r.id));
+    }
+
+    return step.run("save", () => saveAnalysis(profileId, collected, new Set(freshIds)));
   },
 );
 

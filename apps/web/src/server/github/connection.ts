@@ -17,13 +17,17 @@ export function githubIdentity(user: User): { githubUserId: bigint; login: strin
   return { githubUserId: BigInt(rawId), login };
 }
 
-export async function requestAnalysis(profileId: string, reason: string): Promise<void> {
+export async function requestAnalysis(
+  profileId: string,
+  reason: string,
+  full = false,
+): Promise<void> {
   await getDb().gitHubConnection.update({
     where: { profileId },
     data: { analysisStatus: "QUEUED", analysisError: null },
   });
   try {
-    await inngest.send(githubAnalyzeRequested.create({ profileId, reason }));
+    await inngest.send(githubAnalyzeRequested.create({ profileId, reason, full }));
   } catch (error) {
     console.error("Could not queue GitHub analysis", { profileId, error: String(error) });
     await getDb().gitHubConnection.update({
@@ -48,7 +52,7 @@ export async function bindInstallation(
     where: { profileId: connection.profileId },
     data: { installationId: BigInt(installation.id), installedAt: new Date(), suspendedAt: null },
   });
-  if (changed) await requestAnalysis(connection.profileId, "installed");
+  if (changed) await requestAnalysis(connection.profileId, "installed", true);
   return check;
 }
 
@@ -113,4 +117,15 @@ export async function syncGitHubConnection(
     }
   }
   return connection;
+}
+
+/** A run that has sat in QUEUED or RUNNING this long died without reporting back. */
+const STUCK_AFTER_MS = 15 * 60_000;
+
+export function isAnalysisWorking(
+  connection: Pick<GitHubConnection, "analysisStatus" | "updatedAt">,
+  now: Date = new Date(),
+): boolean {
+  const active = connection.analysisStatus === "QUEUED" || connection.analysisStatus === "RUNNING";
+  return active && now.getTime() - connection.updatedAt.getTime() < STUCK_AFTER_MS;
 }

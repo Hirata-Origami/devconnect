@@ -8,5 +8,10 @@ import { z } from "zod";
 export const inngest = new Inngest({ id: "devconnect" });
 
 export const githubAnalyzeRequested = eventType("github/analyze.requested", {
-  schema: z.object({ profileId: z.string().uuid(), reason: z.string() }),
+  schema: z.object({
+    profileId: z.string().uuid(),
+    reason: z.string(),
+    // Read every repo again (install, "Read again"), not only those pushed since the last read.
+    full: z.boolean(),
+  }),
 });
