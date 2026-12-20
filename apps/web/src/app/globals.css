@@ -1,26 +1,140 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
+/*
+ * DevConnect design tokens ("Open seats"). See docs/DESIGN.md.
+ * Raw palette first, then semantic roles that flip for dark mode.
+ * Components use only the semantic names (bg-canvas, text-ink, border-seat...).
+ */
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+:root {
+  /* Raw palette */
+  --indigo-950: #161d44;
+  --indigo-900: #1d2550;
+  --indigo-800: #212a5c;
+  --indigo-600: #3a4690;
+  --indigo-500: #5a63a0;
+  --indigo-300: #b9c0da;
+  --indigo-200: #d5daea;
+  --indigo-100: #e1e5ef;
+  --indigo-50: #edf0f6;
+  --slate-600: #4a5276;
+  --seat-500: #ffb800;
+  --seat-50: #fff6dc;
+  --teal-700: #0e7c6b;
+  --teal-800: #0e5c50;
+  --teal-50: #e3f3ef;
+  --danger-700: #b42318;
+  --danger-50: #fdecea;
+
+  /* Semantic roles: light */
+  --canvas: var(--indigo-50);
+  --surface: #ffffff;
+  --surface-raised: #ffffff;
+  --ink: var(--indigo-900);
+  --ink-quiet: var(--slate-600);
+  --line: var(--indigo-100);
+  --line-strong: #c9cfdf;
+  --primary: var(--indigo-900);
+  --on-primary: #ffffff;
+  --seat: var(--seat-500);
+  --seat-soft: var(--seat-50);
+  --on-seat: var(--indigo-900);
+  --joined: var(--teal-700);
+  --joined-soft: var(--teal-50);
+  --on-joined-soft: var(--teal-800);
+  --danger: var(--danger-700);
+  --danger-soft: var(--danger-50);
+  --focus: var(--indigo-600);
+  color-scheme: light;
 }
 
 @media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+  :root:not([data-theme="light"]) {
+    --canvas: var(--indigo-950);
+    --surface: var(--indigo-800);
+    --surface-raised: #2a3470;
+    --ink: var(--indigo-50);
+    --ink-quiet: var(--indigo-300);
+    --line: #2c3670;
+    --line-strong: #3d4888;
+    --primary: var(--indigo-50);
+    --on-primary: var(--indigo-950);
+    --seat-soft: #2d3770;
+    --on-seat: var(--indigo-950);
+    --joined-soft: #123d3a;
+    --on-joined-soft: #8fe0d0;
+    --danger: #ff8a80;
+    --danger-soft: #3d1f2a;
+    --focus: var(--seat-500);
+    color-scheme: dark;
   }
 }
 
+:root[data-theme="dark"] {
+  --canvas: var(--indigo-950);
+  --surface: var(--indigo-800);
+  --surface-raised: #2a3470;
+  --ink: var(--indigo-50);
+  --ink-quiet: var(--indigo-300);
+  --line: #2c3670;
+  --line-strong: #3d4888;
+  --primary: var(--indigo-50);
+  --on-primary: var(--indigo-950);
+  --seat-soft: #2d3770;
+  --on-seat: var(--indigo-950);
+  --joined-soft: #123d3a;
+  --on-joined-soft: #8fe0d0;
+  --danger: #ff8a80;
+  --danger-soft: #3d1f2a;
+  --focus: var(--seat-500);
+  color-scheme: dark;
+}
+
+@theme inline {
+  --color-canvas: var(--canvas);
+  --color-surface: var(--surface);
+  --color-surface-raised: var(--surface-raised);
+  --color-ink: var(--ink);
+  --color-ink-quiet: var(--ink-quiet);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-primary: var(--primary);
+  --color-on-primary: var(--on-primary);
+  --color-seat: var(--seat);
+  --color-seat-soft: var(--seat-soft);
+  --color-on-seat: var(--on-seat);
+  --color-joined: var(--joined);
+  --color-joined-soft: var(--joined-soft);
+  --color-on-joined-soft: var(--on-joined-soft);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-focus: var(--focus);
+
+  --font-sans: var(--font-funnel-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-funnel-display), var(--font-funnel-sans), ui-sans-serif, sans-serif;
+
+  /* Type scale (size / line-height), from the chosen board */
+  --text-display: 3rem;
+  --text-display--line-height: 1.02;
+  --text-display--letter-spacing: -0.03em;
+  --text-title: 1.875rem;
+  --text-title--line-height: 1.1;
+  --text-title--letter-spacing: -0.02em;
+  --text-heading: 1.25rem;
+  --text-heading--line-height: 1.25;
+
+  --radius-chip: 0.5rem;
+  --radius-control: 0.75rem;
+  --radius-card: 1.375rem;
+}
+
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--canvas);
+  color: var(--ink);
+  font-family: var(--font-sans);
+}
+
+:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
 }

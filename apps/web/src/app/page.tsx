@@ -1,69 +1,96 @@
-import Image from "next/image";
+function OpenSeat({ role, detail }: { role: string; detail: string }) {
+  return (
+    <li className="flex flex-col items-center gap-2 text-center">
+      <span
+        aria-hidden="true"
+        className="border-seat bg-seat-soft grid size-16 place-items-center rounded-full border-[3px] border-dashed"
+      >
+        <svg
+          width="22"
+          height="22"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2.2"
+          strokeLinecap="round"
+        >
+          <path d="M12 5v14M5 12h14" />
+        </svg>
+      </span>
+      <span className="text-sm leading-tight font-semibold">
+        {role}
+        <span className="text-ink-quiet block font-normal">{detail}</span>
+      </span>
+    </li>
+  );
+}
+
+function Member({
+  initials,
+  name,
+  role,
+  tone,
+}: {
+  initials: string;
+  name: string;
+  role: string;
+  tone: string;
+}) {
+  return (
+    <li className="flex flex-col items-center gap-2 text-center">
+      <span
+        aria-hidden="true"
+        className={`font-display grid size-16 place-items-center rounded-full text-xl font-extrabold text-white ${tone}`}
+      >
+        {initials}
+      </span>
+      <span className="text-sm leading-tight">
+        {name}
+        <span className="text-ink-quiet block">{role}</span>
+      </span>
+    </li>
+  );
+}
 
 export default function Home() {
   return (
-    <div className="flex flex-1 flex-col items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex w-full max-w-3xl flex-1 flex-col items-center justify-between bg-white px-16 py-32 sm:items-start dark:bg-black">
-        <Image
-          className="h-5 w-[100px] dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl leading-10 font-semibold tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the{" "}
-            <code className="rounded bg-black/[.06] px-1.5 py-0.5 font-mono text-[0.9em] dark:bg-white/[.08]">
-              page.tsx
-            </code>{" "}
-            file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
+    <main className="mx-auto grid w-full max-w-6xl flex-1 items-center gap-12 px-6 py-16 md:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] md:px-10">
+      <section className="flex flex-col gap-6">
+        <p className="font-display text-2xl font-extrabold tracking-tight">devconnect</p>
+        <h1 className="font-display text-display font-extrabold text-balance">
+          Find the people to build it with
+        </h1>
+        <p className="text-ink-quiet max-w-prose text-lg leading-relaxed">
+          Post a project and show which seats are open. Link your GitHub and your profile shows what
+          you have actually built. Every suggestion tells you why.
+        </p>
+        <p className="text-ink-quiet text-sm">In development. Sign-up opens with the beta.</p>
+      </section>
+
+      <section
+        aria-labelledby="example-project"
+        className="bg-surface rounded-card flex flex-col gap-6 p-8 shadow-[0_1px_0_var(--line-strong)]"
+      >
+        <div className="flex flex-col gap-2">
+          <p className="text-ink-quiet text-sm">Example project</p>
+          <h2 id="example-project" className="font-display text-title font-extrabold">
+            Tidewatch
+          </h2>
+          <p className="text-ink-quiet leading-relaxed">
+            Offline-first field notes for coastal ecologists. Syncs when the boat is back in range.
           </p>
         </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="bg-foreground text-background flex h-12 w-full items-center justify-center gap-2 rounded-full px-5 transition-colors hover:bg-[#383838] md:w-[158px] dark:hover:bg-[#ccc]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="h-[14px] w-4 dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] md:w-[158px] dark:border-white/[.145] dark:hover:bg-[#1a1a1a]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
+        <div className="flex flex-col gap-3">
+          <h3 className="font-semibold">Seats: 3 filled, 2 open</h3>
+          <ul className="grid grid-cols-3 gap-4 sm:grid-cols-5">
+            <Member initials="LM" name="Leah" role="Product" tone="bg-[var(--indigo-600)]" />
+            <Member initials="RK" name="Ravi" role="Backend" tone="bg-joined" />
+            <Member initials="SA" name="Sofia" role="Biologist" tone="bg-[var(--indigo-500)]" />
+            <OpenSeat role="React Native" detail="offline sync" />
+            <OpenSeat role="Designer" detail="field research" />
+          </ul>
         </div>
-      </main>
-    </div>
+      </section>
+    </main>
   );
 }
