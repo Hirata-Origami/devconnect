@@ -1,18 +1,11 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createClient } from "@/lib/supabase/server";
-
-/** Only same-site paths, never "//evil.com" or absolute URLs. */
-function safeNext(value: string | null): string {
-  if (!value || !value.startsWith("/") || value.startsWith("//") || value.startsWith("/\\")) {
-    return "/home";
-  }
-  return value;
-}
+import { safeNext } from "@/server/safe-next";
 
 export async function GET(request: NextRequest) {
   const { searchParams, origin } = request.nextUrl;
   const code = searchParams.get("code");
-  const next = safeNext(searchParams.get("next"));
+  const next = safeNext(searchParams.get("next"), origin);
 
   if (code) {
     const supabase = await createClient();
@@ -20,9 +13,8 @@ export async function GET(request: NextRequest) {
     if (!error) return NextResponse.redirect(new URL(next, origin));
   }
 
-  const reason = searchParams.get("error_description") ?? "The sign-in link is invalid or expired.";
+  // Only a fixed error code goes back to the page; provider text is never reflected.
   const url = new URL("/login", origin);
   url.searchParams.set("error", "callback");
-  url.searchParams.set("reason", reason.slice(0, 200));
   return NextResponse.redirect(url);
 }

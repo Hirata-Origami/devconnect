@@ -10,7 +10,8 @@ export const metadata: Metadata = { title: "Sign in" };
 const ERRORS: Record<string, string> = {
   oauth: "We couldn't start that sign-in. Try again, or use another option.",
   provider: "That sign-in option isn't available.",
-  callback: "That sign-in didn't finish.",
+  callback:
+    "That sign-in didn't finish. The link may have expired or been used already. Try again.",
 };
 
 async function ErrorNotice({
@@ -21,10 +22,10 @@ async function ErrorNotice({
   const params = await searchParams;
   const code = typeof params.error === "string" ? params.error : undefined;
   if (!code) return null;
-  const reason = typeof params.reason === "string" ? params.reason : undefined;
+  // Fixed messages only: text from the URL is never shown, so a crafted link can't phish.
   return (
     <p role="alert" className="bg-danger-soft text-danger rounded-control p-4 text-sm font-medium">
-      {ERRORS[code] ?? "Something went wrong signing you in."} {reason}
+      {ERRORS[code] ?? "Something went wrong signing you in."}
     </p>
   );
 }

@@ -1,15 +1,17 @@
 "use server";
 
-import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
+import { requireEnv } from "@/env/server";
 import { createClient } from "@/lib/supabase/server";
 
+/**
+ * Where auth emails and OAuth providers send people back to. Always the configured
+ * app URL, never the request's Host header, which an attacker can forge to point
+ * sign-in links at their own site.
+ */
 async function origin(): Promise<string> {
-  const h = await headers();
-  const host = h.get("x-forwarded-host") ?? h.get("host");
-  const proto = h.get("x-forwarded-proto") ?? (host?.startsWith("localhost") ? "http" : "https");
-  return host ? `${proto}://${host}` : (process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000");
+  return new URL(requireEnv("core").NEXT_PUBLIC_APP_URL).origin;
 }
 
 const provider = z.enum(["google", "github"]);
