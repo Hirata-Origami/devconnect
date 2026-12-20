@@ -28,8 +28,9 @@ export function planCollection(
     if (changed) {
       toCollect.push(repo);
     } else {
-      const { analyzedAt: _analyzedAt, ...facts } = prev;
-      reused.push({ ...facts, ...repo });
+      const facts: CollectedRepo & { analyzedAt?: string } = { ...prev, ...repo };
+      delete facts.analyzedAt;
+      reused.push(facts);
     }
   }
   return { toCollect, reused };
