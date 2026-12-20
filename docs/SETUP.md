@@ -15,20 +15,20 @@ Dashboard layouts change from time to time. If a menu path below doesn't match w
 
 ## Quick checklist
 
-| # | Service | Needed by | Env vars |
-|---|---|---|---|
-| 1 | Supabase (DB, auth, realtime, storage) | Phase 1 | `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY`, `DATABASE_URL`, `DIRECT_URL` |
-| 2 | Local secrets | Phase 1 | `TOKEN_ENCRYPTION_KEY`, `CRON_SECRET` |
-| 3 | Google login | Phase 1 | none (set inside Supabase) |
-| 4 | GitHub login | Phase 1 | none (set inside Supabase) |
-| 5 | GitHub App (repo analysis) | Phase 2 | `GITHUB_APP_*`, `SMEE_URL` |
-| 6 | LLM keys (Gemini + optional others) | Phase 2 | `GOOGLE_GENERATIVE_AI_API_KEY`, optional `GROQ_API_KEY`, `OPENROUTER_API_KEY`, `CEREBRAS_API_KEY`, `MISTRAL_API_KEY` |
-| 7 | Inngest (background jobs) | Phase 2 | `INNGEST_EVENT_KEY`, `INNGEST_SIGNING_KEY` (production only) |
-| 8 | Upstash Redis | Phase 2 | `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` |
-| 9 | Resend (email) | Phase 6 | `RESEND_API_KEY`, `EMAIL_FROM` |
-| 10 | Web push keys | Phase 6 | `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` |
-| 11 | Sentry + PostHog | Optional | `NEXT_PUBLIC_SENTRY_DSN`, `SENTRY_*`, `NEXT_PUBLIC_POSTHOG_*` |
-| 12 | Vercel (hosting) | Phase 8 | copy of all the above |
+| #   | Service                                | Needed by | Env vars                                                                                                                |
+| --- | -------------------------------------- | --------- | ----------------------------------------------------------------------------------------------------------------------- |
+| 1   | Supabase (DB, auth, realtime, storage) | Phase 1   | `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY`, `DATABASE_URL`, `DIRECT_URL` |
+| 2   | Local secrets                          | Phase 1   | `TOKEN_ENCRYPTION_KEY`, `CRON_SECRET`                                                                                   |
+| 3   | Google login                           | Phase 1   | none (set inside Supabase)                                                                                              |
+| 4   | GitHub login                           | Phase 1   | none (set inside Supabase)                                                                                              |
+| 5   | GitHub App (repo analysis)             | Phase 2   | `GITHUB_APP_*`, `SMEE_URL`                                                                                              |
+| 6   | LLM keys (Gemini + optional others)    | Phase 2   | `GOOGLE_GENERATIVE_AI_API_KEY`, optional `GROQ_API_KEY`, `OPENROUTER_API_KEY`, `CEREBRAS_API_KEY`, `MISTRAL_API_KEY`    |
+| 7   | Inngest (background jobs)              | Phase 2   | `INNGEST_EVENT_KEY`, `INNGEST_SIGNING_KEY` (production only)                                                            |
+| 8   | Upstash Redis                          | Phase 2   | `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN`                                                                    |
+| 9   | Resend (email)                         | Phase 6   | `RESEND_API_KEY`, `EMAIL_FROM`                                                                                          |
+| 10  | Web push keys                          | Phase 6   | `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`                                                    |
+| 11  | Sentry + PostHog                       | Optional  | `NEXT_PUBLIC_SENTRY_DSN`, `SENTRY_*`, `NEXT_PUBLIC_POSTHOG_*`                                                           |
+| 12  | Vercel (hosting)                       | Phase 8   | copy of all the above                                                                                                   |
 
 ---
 
@@ -127,13 +127,13 @@ The GitHub App lets each user choose exactly which repos (public and private) De
 
 DevConnect's AI layer can use any provider with a free tier. It tries each model in `LLM_CHAIN_FAST` / `LLM_CHAIN_SMART` in order, skips providers without a key, and moves to the next one when a model hits its rate limit. More keys means more free capacity. You need **at least one**; Gemini is recommended because it also provides the embeddings used for recommendations.
 
-| Provider | Get a key | Env var | Notes |
-|---|---|---|---|
-| **Google Gemini** (recommended) | https://aistudio.google.com/apikey | `GOOGLE_GENERATIVE_AI_API_KEY` | Free limits are per model and shown in AI Studio. Free-tier prompts may be used by Google to improve its products. Also powers embeddings. |
-| Groq | https://console.groq.com/keys | `GROQ_API_KEY` | Very fast, generous daily request limits; token-per-day limits are usually what you hit first. |
-| OpenRouter | https://openrouter.ai/settings/keys | `OPENROUTER_API_KEY` | Many `:free` models. Low daily cap (about 50 requests) unless you buy a one-time small credit pack. |
-| Cerebras | https://cloud.cerebras.ai | `CEREBRAS_API_KEY` | Free tier terms have changed recently; check the console before relying on it. |
-| Mistral | https://console.mistral.ai | `MISTRAL_API_KEY` | Free tier availability has changed recently; check before relying on it. |
+| Provider                        | Get a key                           | Env var                        | Notes                                                                                                                                      |
+| ------------------------------- | ----------------------------------- | ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Google Gemini** (recommended) | https://aistudio.google.com/apikey  | `GOOGLE_GENERATIVE_AI_API_KEY` | Free limits are per model and shown in AI Studio. Free-tier prompts may be used by Google to improve its products. Also powers embeddings. |
+| Groq                            | https://console.groq.com/keys       | `GROQ_API_KEY`                 | Very fast, generous daily request limits; token-per-day limits are usually what you hit first.                                             |
+| OpenRouter                      | https://openrouter.ai/settings/keys | `OPENROUTER_API_KEY`           | Many `:free` models. Low daily cap (about 50 requests) unless you buy a one-time small credit pack.                                        |
+| Cerebras                        | https://cloud.cerebras.ai           | `CEREBRAS_API_KEY`             | Free tier terms have changed recently; check the console before relying on it.                                                             |
+| Mistral                         | https://console.mistral.ai          | `MISTRAL_API_KEY`              | Free tier availability has changed recently; check before relying on it.                                                                   |
 
 Free-tier limits change often. Check each provider's own rate-limit page rather than trusting any blog's numbers.
 

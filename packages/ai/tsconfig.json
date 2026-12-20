@@ -1,0 +1,4 @@
+{
+  "extends": "@devconnect/config/tsconfig/library.json",
+  "include": ["src"]
+}

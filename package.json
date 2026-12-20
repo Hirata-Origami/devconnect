@@ -1,0 +1,24 @@
+{
+  "name": "devconnect",
+  "private": true,
+  "description": "A professional network for building projects together.",
+  "scripts": {
+    "dev": "turbo run dev",
+    "build": "turbo run build",
+    "lint": "turbo run lint",
+    "typecheck": "turbo run typecheck",
+    "test": "turbo run test",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
+  },
+  "devDependencies": {
+    "prettier": "^3",
+    "prettier-plugin-tailwindcss": "^0.7",
+    "turbo": "^2",
+    "typescript": "^5"
+  },
+  "engines": {
+    "node": "26.x"
+  },
+  "packageManager": "pnpm@12.30.1"
+}

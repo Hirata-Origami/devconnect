@@ -1,0 +1,27 @@
+{
+  "name": "@devconnect/ai",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@ai-sdk/cerebras": "^3.0.110",
+    "@ai-sdk/google": "^4.0.146",
+    "@ai-sdk/groq": "^4.0.99",
+    "@ai-sdk/mistral": "^4.0.104",
+    "@openrouter/ai-sdk-provider": "^3.1.0",
+    "ai": "^7.1.15"
+  },
+  "devDependencies": {
+    "@devconnect/config": "workspace:*",
+    "@types/node": "^26",
+    "typescript": "^5",
+    "vitest": "^5.1.2"
+  }
+}
