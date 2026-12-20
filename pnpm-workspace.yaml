@@ -8,3 +8,5 @@ allowBuilds:
   esbuild: true
   "@prisma/engines": true
   prisma: true
+  # Pulled in by Inngest (OpenTelemetry). Its install script only prints a notice.
+  protobufjs: false
