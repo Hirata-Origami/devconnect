@@ -43,6 +43,8 @@ On startup the server prints which features are enabled and which variables are 
 | `pnpm dev`                                   | Run everything in development                                                        |
 | `pnpm build`                                 | Production build                                                                     |
 | `pnpm lint` / `pnpm typecheck` / `pnpm test` | Quality gates (also run in CI)                                                       |
+| `pnpm dev:jobs`                              | Inngest dev server for background jobs (dashboard on :8288)                          |
+| `pnpm dev:webhooks`                          | Forward GitHub webhooks from `SMEE_URL` to the local app                             |
 | `pnpm format`                                | Format with Prettier                                                                 |
 | `pnpm --filter @devconnect/web test:e2e`     | End-to-end tests against your Supabase project (creates and deletes throwaway users) |
 | `pnpm --filter @devconnect/db migrate:dev`   | Create and apply a migration                                                         |

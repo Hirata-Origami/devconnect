@@ -102,7 +102,8 @@ The GitHub App lets each user choose exactly which repos (public and private) De
    - GitHub App name: something unique, such as `devconnect-dev`. Put the URL-friendly form (as shown in the app's URL after creating it) into `GITHUB_APP_SLUG`.
    - Homepage URL: `http://localhost:3000`
    - Callback URL: `http://localhost:3000/api/github/callback`
-   - Tick **Request user authorization (OAuth) during installation**.
+   - Leave **Request user authorization (OAuth) during installation** unticked. DevConnect checks who owns an installation through the GitHub account the user linked, so it needs no extra authorization step. (Ticked also works: GitHub then returns people to the Callback URL instead.)
+   - Setup URL: `http://localhost:3000/github/setup`, and tick **Redirect on update** so people come back after changing their repo selection.
    - Webhook: **Active**. Webhook URL: your `SMEE_URL`.
    - Webhook secret: generate one with the command from step 2, paste it here **and** into `GITHUB_APP_WEBHOOK_SECRET`.
 3. **Permissions** (all **Read-only**). Grant nothing beyond this list.
@@ -120,6 +121,8 @@ The GitHub App lets each user choose exactly which repos (public and private) De
      ```
 
      Then move the `.pem` file somewhere safe outside the repo, or delete it. Never commit it.
+
+**Running it locally** takes three terminals: `pnpm dev`, `pnpm dev:jobs` (background jobs) and `pnpm dev:webhooks` (forwards GitHub webhooks from `SMEE_URL`). Then sign in, link GitHub on the home page, and click **Choose repositories**.
 
 **Note on organization repos:** a user's contributions to an organization's repos are only visible if that organization also installs the app. Personal repos work immediately.
 
@@ -145,7 +148,7 @@ Free-tier limits change often. Check each provider's own rate-limit page rather 
 
 Inngest runs the slow work: GitHub analysis, embeddings, moderation, notification fan-out.
 
-- **Local development needs no keys.** We run the Inngest dev server with `pnpm dev`.
+- **Local development needs no keys.** Keep `INNGEST_DEV=1` in `.env` and run the Inngest dev server with `pnpm dev:jobs` next to `pnpm dev`. Its dashboard at http://localhost:8288 shows every run and step.
 - For production, sign up at https://www.inngest.com, create an app, and copy the **Event Key** into `INNGEST_EVENT_KEY` and the **Signing Key** into `INNGEST_SIGNING_KEY`. Both are in the Inngest dashboard (look under **Manage** or the environment's settings). Alternatively, install the Inngest integration from the Vercel Marketplace in phase 8 and it sets these for you.
 
 ## 8. Upstash Redis: cache and rate limits (phase 2)

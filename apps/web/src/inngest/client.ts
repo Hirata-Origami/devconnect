@@ -1,0 +1,12 @@
+import { eventType, Inngest } from "inngest";
+import { z } from "zod";
+
+/**
+ * Background jobs. Locally, run the Inngest dev server (`pnpm dev:jobs`) and set
+ * INNGEST_DEV=1; in production the client uses INNGEST_EVENT_KEY / INNGEST_SIGNING_KEY.
+ */
+export const inngest = new Inngest({ id: "devconnect" });
+
+export const githubAnalyzeRequested = eventType("github/analyze.requested", {
+  schema: z.object({ profileId: z.string().uuid(), reason: z.string() }),
+});

@@ -61,6 +61,121 @@ model Profile {
   createdAt    DateTime     @default(now())
   updatedAt    DateTime     @updatedAt
 
+  github GitHubConnection?
+  repos  GitHubRepo[]
+  skills Skill[]
+
   @@index([ageBand, birthDate])
+  @@schema("app")
+}
+
+// ---------------------------------------------------------------------------
+// GitHub: who installed the app, what it can read, and what we learned from it.
+// Access tokens are never stored: installation tokens are minted per job (1 hour).
+// ---------------------------------------------------------------------------
+
+enum AnalysisStatus {
+  IDLE
+  QUEUED
+  RUNNING
+  DONE
+  FAILED
+
+  @@schema("app")
+}
+
+/// A profile's GitHub account and, once they install the app, its installation.
+model GitHubConnection {
+  profileId      String         @id @db.Uuid
+  profile        Profile        @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  /// GitHub's numeric user id (stable; logins can be renamed).
+  githubUserId   BigInt         @unique
+  login          String
+  /// Set only after the installation's account was verified to be this user.
+  installationId BigInt?        @unique
+  installedAt    DateTime?
+  suspendedAt    DateTime?
+  analysisStatus AnalysisStatus @default(IDLE)
+  /// Short, user-safe reason for the last failure.
+  analysisError  String?
+  analyzedAt     DateTime?
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+
+  @@schema("app")
+}
+
+/// A repository the installation can read. Private repos are stored for analysis,
+/// but their names are never shown to anyone except the owner.
+model GitHubRepo {
+  /// GitHub's repository id.
+  id              BigInt    @id
+  profileId       String    @db.Uuid
+  profile         Profile   @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  fullName        String
+  private         Boolean
+  fork            Boolean
+  archived        Boolean
+  description     String?
+  topics          String[]
+  primaryLanguage String?
+  /// Bytes per language, as GitHub reports them.
+  languages       Json
+  stars           Int
+  pushedAt        DateTime?
+  defaultBranch   String
+  /// Commits on the default branch authored by this user, and by anyone.
+  userCommits     Int
+  totalCommits    Int
+  /// Dependencies from root manifests, e.g. "npm:react", "pypi:fastapi".
+  dependencies    String[]
+  analyzedAt      DateTime  @default(now())
+
+  @@index([profileId])
+  @@schema("app")
+}
+
+enum SkillKind {
+  LANGUAGE
+  FRAMEWORK
+  TOOL
+
+  @@schema("app")
+}
+
+/// How much real work backs a skill. LEARNING is drawn as an open seat (dashed), not a weakness.
+enum SkillBand {
+  LEARNING
+  WORKING
+  STRONG
+  DEEP
+
+  @@schema("app")
+}
+
+model Skill {
+  profileId String    @db.Uuid
+  profile   Profile   @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  /// Display name, e.g. "TypeScript", "Next.js".
+  name      String
+  kind      SkillKind
+  band      SkillBand
+  score     Float
+  /// Up to 3 repos backing the skill: [{ repoId, name (null if private), private, commits }].
+  evidence  Json
+  source    String    @default("github")
+  updatedAt DateTime  @updatedAt
+
+  @@id([profileId, name])
+  @@index([name, band])
+  @@schema("app")
+}
+
+/// Seen webhook deliveries, so a redelivered event is processed once.
+model WebhookDelivery {
+  id         String   @id
+  event      String
+  receivedAt DateTime @default(now())
+
   @@schema("app")
 }

@@ -1,39 +1,24 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { button, card } from "@/components/ui";
+import { card } from "@/components/ui";
 import { createClient } from "@/lib/supabase/server";
 import { requireProfile } from "@/server/session";
-import { linkGitHub, signOut } from "../auth/actions";
+import { signOut } from "../auth/actions";
+import { GitHubSection } from "./github-section";
 
 export const metadata: Metadata = { title: "Home" };
-
-function SeatRing() {
-  return (
-    <span
-      aria-hidden="true"
-      className="border-seat bg-seat-soft grid size-12 flex-none place-items-center rounded-full border-[3px] border-dashed"
-    >
-      <svg
-        width="18"
-        height="18"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="2.4"
-        strokeLinecap="round"
-      >
-        <path d="M12 5v14M5 12h14" />
-      </svg>
-    </span>
-  );
-}
 
 async function Home({ searchParams }: { searchParams: PageProps<"/home">["searchParams"] }) {
   const { profile } = await requireProfile();
   const supabase = await createClient();
   const { data } = await supabase.auth.getUser();
-  const hasGitHub = data.user?.identities?.some((i) => i.provider === "github") ?? false;
-  const linkFailed = (await searchParams).error === "link";
+  const params = await searchParams;
+  const notice =
+    params.error === "link"
+      ? "link"
+      : typeof params.github === "string"
+        ? params.github
+        : undefined;
   const initials = profile.displayName
     .split(/\s+/)
     .map((w) => w[0])
@@ -73,54 +58,9 @@ async function Home({ searchParams }: { searchParams: PageProps<"/home">["search
 
       <section className="flex flex-col gap-3" aria-labelledby="next-steps">
         <h2 id="next-steps" className="text-heading font-semibold">
-          Open seats on your profile
+          Your work
         </h2>
-        {!hasGitHub ? (
-          <div className={`${card} flex flex-col gap-4 sm:flex-row sm:items-center`}>
-            <SeatRing />
-            <div className="flex-1">
-              <p className="font-semibold">Link GitHub</p>
-              <p className="text-ink-quiet text-sm leading-relaxed">
-                DevConnect reads your repositories to show what you have actually built. You choose
-                which repos, and private code is never shown.
-              </p>
-              {linkFailed && (
-                <p role="alert" className="text-danger mt-2 text-sm font-medium">
-                  Linking didn&apos;t finish. Try again.
-                </p>
-              )}
-            </div>
-            <form action={linkGitHub}>
-              <button type="submit" className={button.primary}>
-                Link GitHub
-              </button>
-            </form>
-          </div>
-        ) : (
-          <div className={`${card} flex items-center gap-4`}>
-            <span
-              aria-hidden="true"
-              className="bg-joined grid size-12 flex-none place-items-center rounded-full text-white"
-            >
-              <svg
-                width="20"
-                height="20"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2.6"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              >
-                <path d="M5 12.5l4.5 4.5L19 7.5" />
-              </svg>
-            </span>
-            <p>
-              <span className="font-semibold">GitHub linked.</span>{" "}
-              <span className="text-ink-quiet">Repo analysis arrives in the next update.</span>
-            </p>
-          </div>
-        )}
+        {data.user && <GitHubSection profile={profile} user={data.user} notice={notice} />}
       </section>
     </>
   );
