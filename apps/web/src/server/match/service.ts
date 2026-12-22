@@ -1,7 +1,6 @@
 import "server-only";
 import { getDb, type Prisma, type Profile } from "@devconnect/db";
-import { connectionIds } from "../feed/service";
-import { blockedIds } from "../people/relations";
+import { blockedIds, connectionIds } from "../people/relations";
 import { projectCard, visibleProjects, type ProjectCardData } from "../projects/queries";
 import { matchPeer, matchPerson, matchProject, rank, type Person } from "./rank";
 

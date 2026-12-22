@@ -52,8 +52,10 @@ export default async function ReportsPage() {
                 {r.source === "AI"
                   ? "Flagged by the AI check"
                   : `Reported by @${r.reporter?.handle ?? "a deleted account"}`}{" "}
-                {timeAgo(r.createdAt)}. {r.subject._count.reportsAbout} reports about this person in
-                total.
+                {timeAgo(r.createdAt)}.{" "}
+                {r.subject._count.reportsAbout === 1
+                  ? "The first report about this person."
+                  : `${r.subject._count.reportsAbout} reports about this person in total.`}
               </p>
             </div>
             <blockquote className="border-line-strong max-h-60 overflow-auto border-l-4 pl-4 leading-relaxed break-words whitespace-pre-wrap">

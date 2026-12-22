@@ -41,11 +41,11 @@ describe("roleFits", () => {
 describe("matchProject", () => {
   it("states the role and the proof that counted", () => {
     const m = matchProject(person({ skills: [{ name: "FastAPI", band: "STRONG" }] }), project());
-    expect(m?.reason).toBe("Needs backend, which you do, and your repos show FastAPI.");
+    expect(m?.reason).toBe("The backend seat matches your role, and your repos show FastAPI.");
   });
   it("doesn't call self-declared skills proof", () => {
     const m = matchProject(person({ tags: ["fastapi"] }), project());
-    expect(m?.reason).toBe("Needs backend, which you do, and you know fastapi.");
+    expect(m?.reason).toBe("The backend seat matches your role, and you know fastapi.");
   });
   it("suggests nothing on one weak shared skill", () => {
     expect(
@@ -80,7 +80,7 @@ describe("matchPerson", () => {
     );
     expect(m).toMatchObject({
       role: "product design",
-      reason: "Works in product design, and they know figma.",
+      reason: "Fits the product design seat, and they know figma.",
     });
   });
 });
@@ -89,9 +89,7 @@ describe("matchPeer", () => {
   it("explains mutual connections and shared tools", () => {
     const me = person({ skills: [{ name: "PyTorch", band: "WORKING" }] });
     const other = person({ skills: [{ name: "PyTorch", band: "DEEP" }] });
-    expect(matchPeer(me, other, 2)?.reason).toBe(
-      "You both know 2 people, and they also build with PyTorch.",
-    );
+    expect(matchPeer(me, other, 2)?.reason).toBe("You both know 2 people, and you share PyTorch.");
   });
   it("suggests no strangers with nothing in common", () => {
     expect(matchPeer(person(), person({ roles: ["design"] }), 0)).toBeNull();

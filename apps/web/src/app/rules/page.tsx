@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import { DocumentPage } from "@/components/document-page";
+import { ADULT_AGE, MIN_AGE } from "@/server/age";
+import { isAdultsOnly } from "@/server/platform";
 
 export const metadata: Metadata = { title: "Community rules" };
 
@@ -18,7 +20,7 @@ export default function RulesPage() {
         {
           heading: "Keep minors safe",
           body: [
-            "Members can be as young as 13. Sexual content isn't allowed anywhere, and anything that endangers a minor leads to a ban and, where the law asks for it, a report to the authorities.",
+            `${isAdultsOnly() ? `Members must be ${ADULT_AGE} or older.` : `Members can be as young as ${MIN_AGE}.`} Sexual content isn't allowed anywhere, and anything that endangers a minor leads to a ban and, where the law asks for it, a report to the authorities.`,
             "Adults can't contact members under 18 they aren't connected with. Don't try to get around that.",
           ],
         },

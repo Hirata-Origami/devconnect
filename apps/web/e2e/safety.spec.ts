@@ -46,6 +46,48 @@ test("an adult can't find or contact a teen they don't know", async () => {
   await expect(authorPage.getByRole("button", { name: "Message" })).toHaveCount(0);
 });
 
+test("an adult can't reach a teen through a project or a comment either", async () => {
+  const db = getDb();
+  const slug = `e2e-teen-${teen.handle}`;
+  await db.project.create({
+    data: {
+      slug,
+      ownerId: teen.id,
+      title: "Homework planner",
+      pitch: "Plans homework.",
+      description: "A planner for homework.",
+      stack: ["zig"],
+      stage: "IDEA",
+      compensation: "UNPAID",
+      workMode: "REMOTE",
+      members: { create: { profileId: teen.id, role: "OWNER", title: "maker" } },
+      seats: { create: { role: "backend", skills: ["zig"], position: 1 } },
+    },
+  });
+  const post = await db.post.create({
+    data: {
+      authorId: mod.id,
+      body: "What are you building?",
+      comments: { create: { authorId: teen.id, body: "A homework planner" } },
+    },
+  });
+
+  await authorPage.goto("/projects?q=homework");
+  await expect(authorPage.getByText("No projects match.")).toBeVisible();
+  await authorPage.goto(`/projects/${slug}`);
+  await authorPage.locator("summary", { hasText: "backend" }).click();
+  await authorPage.getByLabel("Message to the team (optional)").fill("Hi there");
+  await authorPage.getByRole("button", { name: "Ask to join" }).click();
+  await expect(authorPage.getByText("This project isn't available.")).toBeVisible();
+  expect(await db.seatRequest.count({ where: { senderId: author.id } })).toBe(0);
+
+  await authorPage.goto(`/posts/${post.id}`);
+  await expect(authorPage.getByText("What are you building?")).toBeVisible();
+  await expect(authorPage.getByText("A homework planner")).toHaveCount(0);
+  await teenPage.goto(`/posts/${post.id}`);
+  await expect(teenPage.getByText("A homework planner")).toBeVisible();
+});
+
 test("a teen may reach out first", async () => {
   await teenPage.goto(`/u/${author.handle}`);
   await expect(teenPage.getByRole("button", { name: "Connect", exact: true })).toBeVisible();

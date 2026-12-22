@@ -88,7 +88,7 @@ export async function loadTarget(type: TargetType, id: string): Promise<Target |
     }
     case "MESSAGE": {
       const m = await db.message.findUnique({ where });
-      return m && { subjectId: m.senderId, snapshot: m.body, href: null, hidden: !!m.deletedAt };
+      return m && { subjectId: m.senderId, snapshot: m.body, href: null, hidden: !!m.hiddenAt };
     }
   }
 }
@@ -114,7 +114,7 @@ async function setHidden(type: TargetType, id: string, hidden: boolean): Promise
       await db.review.updateMany({ where, data });
       return;
     case "MESSAGE":
-      await db.message.updateMany({ where, data: { deletedAt: data.hiddenAt } });
+      await db.message.updateMany({ where, data });
       return;
     case "PROFILE":
       // A profile isn't hidden: clear the free text and let account actions do the rest.

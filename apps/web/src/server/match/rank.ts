@@ -137,7 +137,7 @@ export function matchProject(viewer: Person, project: ProjectNeed): Match | null
   if (!m) return null;
   const proof = evidence(m.skills, "your");
   const parts = m.role
-    ? [`needs ${m.seat.role}, which you do`, proof]
+    ? [`the ${m.seat.role} seat matches your role`, proof]
     : [proof, `it has an open ${m.seat.role} seat`];
   return { score: m.score, reason: sentence(parts.filter(Boolean).join(", and ")) };
 }
@@ -151,7 +151,7 @@ export function matchPerson(
   const m = best(person, project);
   if (!m) return null;
   const proof = evidence(m.skills, "their");
-  const parts = [m.role ? `works in ${m.role}` : null, proof];
+  const parts = [m.role ? `fits the ${m.seat.role} seat` : null, proof];
   return {
     score: m.score,
     role: m.seat.role,
@@ -174,10 +174,8 @@ export function matchPeer(viewer: Person, other: Person, mutual: number): Match 
   if (score < MIN_SCORE) return null;
   const parts = [
     mutual > 0 ? `you both know ${mutual} ${mutual === 1 ? "person" : "people"}` : null,
-    shared.length
-      ? `${mutual > 0 ? "they also build" : "also builds"} with ${listWords(shared.slice(0, 3).map((s) => s.name))}`
-      : null,
-    !mutual && brings && shared.length ? `works in ${brings}` : null,
+    shared.length ? `you share ${listWords(shared.slice(0, 3).map((s) => s.name))}` : null,
+    !mutual && brings && shared.length ? `their role is ${brings}` : null,
   ];
   return { score, reason: sentence(parts.filter(Boolean).join(", and ")) };
 }

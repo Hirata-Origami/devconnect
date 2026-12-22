@@ -3,7 +3,7 @@ import { getDb, type Profile } from "@devconnect/db";
 import { ActionError } from "../errors";
 import { screenText } from "../moderation/rules";
 import { notify } from "../notify";
-import { relationBetween } from "./relations";
+import { blockedIds, relationBetween } from "./relations";
 
 const SEALED_DAYS = 14;
 
@@ -70,6 +70,8 @@ export async function reviewTeammate(
   if (!mine || !theirs || !overlapped(mine, theirs)) {
     throw new ActionError("You can only review people you were on a team with.");
   }
+  if ((await relationBetween(me.id, input.toId)).blocked)
+    throw new ActionError("This person isn't available.");
   screenText(input.body);
   const { count } = await db.review.createMany({
     data: { ...input, fromId: me.id },
@@ -118,7 +120,8 @@ export async function reputationOf(profileId: string) {
 /** Past and present teammates this person hasn't reviewed yet, and reviews waiting on theirs. */
 export async function reviewsToWrite(me: Profile) {
   const db = getDb();
-  const [mine, written, received] = await Promise.all([
+  const [blocked, mine, written, received] = await Promise.all([
+    blockedIds(me.id),
     db.projectMember.findMany({
       where: { profileId: me.id },
       include: {
@@ -145,7 +148,10 @@ export async function reviewsToWrite(me: Profile) {
     m.project.members
       .filter(
         (o) =>
-          o.profileId !== me.id && overlapped(m, o) && !done.has(key(m.projectId, o.profileId)),
+          o.profileId !== me.id &&
+          !blocked.includes(o.profileId) &&
+          overlapped(m, o) &&
+          !done.has(key(m.projectId, o.profileId)),
       )
       .map((o) => ({
         project: { id: m.project.id, title: m.project.title },

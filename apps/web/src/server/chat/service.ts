@@ -102,14 +102,35 @@ export async function leaveGroup(me: Profile, conversationId: string) {
   });
 }
 
+type OpenConversation = Awaited<ReturnType<typeof requireConversation>>;
+
+/** Why this person can't write here now, or null. Team rooms stay open to the whole team. */
+export async function whyClosed(
+  me: Profile,
+  conversation: OpenConversation,
+): Promise<string | null> {
+  if (conversation.kind === "PROJECT") return null;
+  const others = conversation.members.filter((m) => m.profileId !== me.id).map((m) => m.profile);
+  const relation = await relationsWith(
+    me.id,
+    others.map((o) => o.id),
+  );
+  if (conversation.kind === "DIRECT") {
+    const other = others[0];
+    if (!other) return "This person isn't available.";
+    const verdict = canMessage(me, other, relation(other.id));
+    return verdict.ok ? null : verdict.reason;
+  }
+  // A group can't outlive the rules it was made under.
+  const conflict = others.some((o) => groupConflict([me, o], () => relation(o.id)));
+  return conflict ? "You can't write in this group any more." : null;
+}
+
 export async function sendMessage(me: Profile, conversationId: string, body: string) {
   const conversation = await requireConversation(me, conversationId);
-  if (conversation.kind === "DIRECT") {
-    const other = conversation.members.find((m) => m.profileId !== me.id);
-    if (!other) throw new ActionError("This person isn't available.");
-    // Checked on every message: a block or a removed connection closes the thread at once.
-    assertAllowed(canMessage(me, other.profile, await relationBetween(me.id, other.profileId)));
-  }
+  // Checked on every message: a block or a removed connection closes the thread at once.
+  const closed = await whyClosed(me, conversation);
+  if (closed) throw new ActionError(closed);
   screenText(body);
   const now = new Date();
   const db = getDb();
@@ -173,7 +194,7 @@ export async function listMessages(me: Profile, conversationId: string, before?:
   const messages = rows.slice(0, PAGE).map((m): ChatMessage => ({
     id: m.id,
     senderId: m.senderId,
-    body: m.deletedAt ? null : m.body,
+    body: m.deletedAt || m.hiddenAt ? null : m.body,
     at: m.createdAt.toISOString(),
   }));
   return { messages: messages.reverse(), hasMore: rows.length > PAGE };
@@ -184,7 +205,8 @@ export async function unreadConversations(me: string): Promise<number> {
     SELECT count(*)::int AS n FROM app."ConversationMember" m
     WHERE m."profileId" = ${me}::uuid AND m."leftAt" IS NULL AND EXISTS (
       SELECT 1 FROM app."Message" x WHERE x."conversationId" = m."conversationId"
-        AND x."createdAt" > m."lastReadAt" AND x."senderId" <> m."profileId" AND x."deletedAt" IS NULL)`;
+        AND x."createdAt" > m."lastReadAt" AND x."senderId" <> m."profileId" AND x."deletedAt" IS NULL
+        AND x."hiddenAt" IS NULL)`;
   return rows[0]?.n ?? 0;
 }
 
@@ -216,7 +238,11 @@ export async function listConversations(me: Profile) {
       kind: c.kind,
       title: c.title || others.map((o) => o.displayName).join(", ") || "Someone who left",
       others,
-      preview: last ? (last.deletedAt ? "Message deleted" : last.body) : "No messages yet",
+      preview: last
+        ? last.deletedAt || last.hiddenAt
+          ? "Message deleted"
+          : last.body
+        : "No messages yet",
       at: c.lastMessageAt,
       unread: !!last && last.senderId !== me.id && last.createdAt > lastReadAt,
     };

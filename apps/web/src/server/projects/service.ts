@@ -6,7 +6,7 @@ import { ActionError, assertAllowed, isUniqueViolation } from "../errors";
 import { queueScreening } from "../feed/service";
 import { screenText } from "../moderation/rules";
 import { canApply, canInvite } from "../people/policy";
-import { relationBetween } from "../people/relations";
+import { relationBetween, relationsWith } from "../people/relations";
 import { slugify, type NewProjectInput, type ProjectInput, type SeatInput } from "./schema";
 
 const TX = { timeout: 20_000 };
@@ -181,6 +181,24 @@ export async function applyForSeat(me: Profile, seatId: string, message: string 
   const rel = await relationBetween(me.id, project.ownerId);
   assertAllowed(canApply(me, project.owner, rel, { paid: isPaid(project) }));
   screenText(message);
+  if (message && me.ageBand === "ADULT") {
+    // Every lead reads the message, so it can't be a way to write to a teen they don't know.
+    const teens = await getDb().projectMember.findMany({
+      where: {
+        projectId: project.id,
+        leftAt: null,
+        role: { not: "MEMBER" },
+        profile: { ageBand: "TEEN" },
+      },
+      select: { profileId: true },
+    });
+    const relation = await relationsWith(
+      me.id,
+      teens.map((t) => t.profileId),
+    );
+    if (teens.some((t) => !relation(t.profileId).connected))
+      throw new ActionError("This team doesn't take messages with requests. Ask without one.");
+  }
   await createRequest(
     {
       kind: "APPLICATION",
@@ -258,6 +276,18 @@ export async function decideRequest(me: Profile, requestId: string, accept: bool
   const { project, seat, profile } = request;
   if (request.kind === "INVITE") {
     if (profile.id !== me.id) throw new ActionError("Only the person invited can answer.");
+    const inviter = await db.projectMember.findFirst({
+      where: {
+        projectId: project.id,
+        profileId: request.senderId,
+        leftAt: null,
+        role: { not: "MEMBER" },
+      },
+    });
+    if (accept && !inviter)
+      throw new ActionError(
+        "The person who invited you no longer runs this team. Ask to join instead.",
+      );
   } else {
     await requireMember(project.id, me, "lead");
   }
@@ -365,6 +395,13 @@ export async function withdrawRequest(me: Profile, requestId: string) {
   if (count === 0) throw new ActionError("That request was already answered.");
 }
 
+/** Invites speak for the team, so they end when their sender no longer leads it. */
+const withdrawInvites = (projectId: string, senderId: string) =>
+  getDb().seatRequest.updateMany({
+    where: { projectId, senderId, kind: "INVITE", status: "PENDING" },
+    data: { status: "WITHDRAWN", pendingKey: null, decidedAt: new Date() },
+  });
+
 /** Leave a team, or remove someone as a lead. The seat opens again; the record stays. */
 export async function endMembership(me: Profile, projectId: string, profileId: string) {
   const db = getDb();
@@ -384,6 +421,7 @@ export async function endMembership(me: Profile, projectId: string, profileId: s
       where: { id: target.id },
       data: { leftAt: new Date(), role: "MEMBER" },
     }),
+    withdrawInvites(projectId, profileId),
     db.seat.updateMany({ where: { memberId: target.id }, data: { memberId: null } }),
     db.task.updateMany({
       where: { projectId, assigneeId: profileId, status: { not: "DONE" } },
@@ -416,10 +454,13 @@ export async function setMemberRole(
   role: "MAINTAINER" | "MEMBER",
 ) {
   await requireMember(projectId, me, "owner");
-  await getDb().projectMember.updateMany({
-    where: { projectId, profileId, leftAt: null, role: { not: "OWNER" } },
-    data: { role },
-  });
+  await getDb().$transaction([
+    getDb().projectMember.updateMany({
+      where: { projectId, profileId, leftAt: null, role: { not: "OWNER" } },
+      data: { role },
+    }),
+    ...(role === "MEMBER" ? [withdrawInvites(projectId, profileId)] : []),
+  ]);
 }
 
 // --- Task board -------------------------------------------------------------

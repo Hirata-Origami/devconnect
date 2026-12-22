@@ -66,3 +66,12 @@ export async function blockedIds(me: string): Promise<string[]> {
   });
   return rows.map((r) => (r.blockerId === me ? r.blockedId : r.blockerId));
 }
+
+/** Ids of the people this person is connected with. */
+export async function connectionIds(me: string): Promise<string[]> {
+  const rows = await getDb().connection.findMany({
+    where: { status: "ACCEPTED", OR: [{ lowId: me }, { highId: me }] },
+    select: { lowId: true, highId: true },
+  });
+  return rows.map((c) => (c.lowId === me ? c.highId : c.lowId));
+}

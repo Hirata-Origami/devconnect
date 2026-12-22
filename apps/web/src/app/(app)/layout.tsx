@@ -88,7 +88,9 @@ async function Nav() {
         <div className="ml-auto flex items-center gap-2">
           {isStaff(profile) && <NavLink href="/admin">Moderation</NavLink>}
           <NavLink href="/notifications">
-            Notices <Count n={notices} label="unread" />
+            <span className="flex items-center gap-1">
+              Notices <Count n={notices} label="unread" />
+            </span>
           </NavLink>
           <Link href={`/u/${profile.handle}`} className="rounded-full" aria-label="Your profile">
             <Avatar person={profile} size="sm" />

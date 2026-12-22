@@ -1,17 +1,25 @@
 # DevConnect
 
-A professional network for building projects together. Connect with people, follow builders, chat, and form teams around projects. Link your GitHub and DevConnect works out what you can actually build, then recommends the right people for your project and the right projects for you.
+Find the people to build it with. DevConnect is a professional network where projects, not jobs, bring people together: post a project with its open seats, link your GitHub so your profile shows what you've really built, and get suggestions that always say why.
 
-> Status: early development (phase 1).
+## What it does
 
-## Stack
+- **Projects** with open seats. People ask to join, or teams invite them. Every team gets a board and a chat.
+- **Evidence from GitHub.** A read-only GitHub App reads the repositories you pick and shows skills with the work behind them. Private repository names and code are never shown.
+- **Suggestions in three directions:** projects for you, people for your open seats, people to know. The facts that score a match also write its reason.
+- **Connections both ways, follows one way.** Personal profiles connect; Pages and creator-mode profiles are followed.
+- **Messages:** direct, group and team, live.
+- **Reputation from teammates.** Vouches for skills, and reviews that stay sealed until both sides have written one.
+- **Safety by age.** Adults can't find or contact members under 18 they aren't connected with. Reports, an AI check on adults' public posts, a moderation queue and an audit log.
 
-- **Web:** Next.js (App Router, React Compiler, Cache Components), TypeScript, Tailwind CSS
-- **Data:** Supabase Postgres with `pgvector`, Prisma, Row Level Security
-- **Auth:** Supabase Auth (email, Google, GitHub) with account linking
-- **GitHub analysis:** a read-only GitHub App with per-repo consent and webhooks
-- **AI:** provider-agnostic router over free-tier LLMs (Gemini, Groq, OpenRouter, Cerebras, Mistral), with per-task fallback chains and rate-limit cooldowns
-- **Jobs and infrastructure:** Inngest, Upstash Redis, Resend, Sentry, PostHog, Vercel
+## How it's built
+
+- **Web:** Next.js 16 (App Router, Cache Components, React Compiler), React 19, TypeScript, Tailwind CSS 4
+- **Data:** Supabase Postgres in a private schema with Row Level Security on every table, Prisma 7
+- **Live updates:** Supabase private Realtime channels carry "something changed" pings and never content. Tabs then read from the server, which checks access again.
+- **Rules in one place:** who may contact whom is a set of pure functions in `apps/web/src/server/people/policy.ts`, used by messages, invites, connections and suggestions alike
+- **AI:** a router over free-tier providers with fallback chains and cooldowns. Optional.
+- **Jobs:** Inngest for GitHub analysis, content checks, the daily email and upkeep
 - **Monorepo:** pnpm workspaces and Turborepo
 
 ## Repository layout
@@ -38,14 +46,15 @@ On startup the server prints which features are enabled and which variables are 
 
 ## Scripts
 
-| Command                                      | What it does                                                                         |
-| -------------------------------------------- | ------------------------------------------------------------------------------------ |
-| `pnpm dev`                                   | Run everything in development                                                        |
-| `pnpm build`                                 | Production build                                                                     |
-| `pnpm lint` / `pnpm typecheck` / `pnpm test` | Quality gates (also run in CI)                                                       |
-| `pnpm dev:jobs`                              | Inngest dev server for background jobs (dashboard on :8288)                          |
-| `pnpm dev:webhooks`                          | Forward GitHub webhooks from `SMEE_URL` to the local app                             |
-| `pnpm format`                                | Format with Prettier                                                                 |
-| `pnpm --filter @devconnect/web test:e2e`     | End-to-end tests against your Supabase project (creates and deletes throwaway users) |
-| `pnpm --filter @devconnect/db migrate:dev`   | Create and apply a migration                                                         |
-| `pnpm --filter @devconnect/db check:rls`     | Fail if any table lacks row level security                                           |
+| Command                                            | What it does                                                                         |
+| -------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| `pnpm dev`                                         | Run everything in development                                                        |
+| `pnpm build`                                       | Production build                                                                     |
+| `pnpm lint` / `pnpm typecheck` / `pnpm test`       | Quality gates (also run in CI)                                                       |
+| `pnpm dev:jobs`                                    | Inngest dev server for background jobs (dashboard on :8288)                          |
+| `pnpm dev:webhooks`                                | Forward GitHub webhooks from `SMEE_URL` to the local app                             |
+| `pnpm format`                                      | Format with Prettier                                                                 |
+| `pnpm --filter @devconnect/web test:e2e`           | End-to-end tests against your Supabase project (creates and deletes throwaway users) |
+| `pnpm --filter @devconnect/db make-admin <handle>` | Give an account the admin role                                                       |
+| `pnpm --filter @devconnect/db migrate:dev`         | Create and apply a migration                                                         |
+| `pnpm --filter @devconnect/db check:rls`           | Fail if any table lacks row level security                                           |

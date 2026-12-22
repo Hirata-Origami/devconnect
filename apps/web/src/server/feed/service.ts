@@ -5,7 +5,7 @@ import { contentCreated, inngest } from "@/inngest/client";
 import { ActionError } from "../errors";
 import { screenText } from "../moderation/rules";
 import { notify } from "../notify";
-import { blockedIds } from "../people/relations";
+import { blockedIds, connectionIds } from "../people/relations";
 import { isStaff } from "../session";
 
 const POSTS_PER_PAGE = 20;
@@ -33,21 +33,12 @@ export function queueScreening(
   });
 }
 
-/** Ids of the people this person is connected with. */
-export async function connectionIds(me: string): Promise<string[]> {
-  const rows = await getDb().connection.findMany({
-    where: { status: "ACCEPTED", OR: [{ lowId: me }, { highId: me }] },
-    select: { lowId: true, highId: true },
-  });
-  return rows.map((c) => (c.lowId === me ? c.highId : c.lowId));
-}
-
 /** Posts this person may read at all, wherever they appear. */
-async function readable(me: Profile, connected: string[]): Promise<Prisma.PostWhereInput> {
+function readable(me: Profile, connected: string[], blocked: string[]): Prisma.PostWhereInput {
   return {
     hiddenAt: null,
     author: { accountStatus: { not: "BANNED" } },
-    authorId: { notIn: await blockedIds(me.id) },
+    authorId: { notIn: blocked },
     AND: [
       { OR: [{ pageId: null }, { page: { hiddenAt: null } }] },
       { OR: [{ projectId: null }, { project: { hiddenAt: null } }] },
@@ -66,13 +57,33 @@ async function readable(me: Profile, connected: string[]): Promise<Prisma.PostWh
   };
 }
 
-const postInclude = (me: string) =>
+/** Comments this person may read: the same age and block rules as posts. */
+function readableComments(
+  me: Profile,
+  { blocked, connected }: { blocked: string[]; connected: string[] },
+): Prisma.CommentWhereInput {
+  return {
+    hiddenAt: null,
+    author: { accountStatus: { not: "BANNED" } },
+    authorId: { notIn: blocked },
+    ...(me.ageBand === "ADULT" && !isStaff(me)
+      ? {
+          OR: [
+            { author: { ageBand: "ADULT" as const } },
+            { authorId: { in: [...connected, me.id] } },
+          ],
+        }
+      : {}),
+  };
+}
+
+const postInclude = (me: string, comments: Prisma.CommentWhereInput) =>
   ({
     author: person,
     page: { select: { slug: true, name: true } },
     project: { select: { slug: true, title: true } },
     cheers: { where: { profileId: me }, select: { profileId: true } },
-    _count: { select: { cheers: true, comments: { where: { hiddenAt: null } } } },
+    _count: { select: { cheers: true, comments: { where: comments } } },
   }) satisfies Prisma.PostInclude;
 
 export type FeedPost = Prisma.PostGetPayload<{ include: ReturnType<typeof postInclude> }>;
@@ -85,7 +96,7 @@ export async function listPosts(
     | { kind: "author" | "page" | "project"; id: string },
   before?: Date,
 ): Promise<{ posts: FeedPost[]; next: Date | null }> {
-  const connected = await connectionIds(me.id);
+  const [connected, blocked] = await Promise.all([connectionIds(me.id), blockedIds(me.id)]);
   const from: Prisma.PostWhereInput =
     scope.kind === "network"
       ? {
@@ -105,9 +116,9 @@ export async function listPosts(
             : {};
   const rows = await getDb().post.findMany({
     where: {
-      AND: [await readable(me, connected), from, before ? { createdAt: { lt: before } } : {}],
+      AND: [readable(me, connected, blocked), from, before ? { createdAt: { lt: before } } : {}],
     },
-    include: postInclude(me.id),
+    include: postInclude(me.id, readableComments(me, { blocked, connected })),
     orderBy: { createdAt: "desc" },
     take: POSTS_PER_PAGE + 1,
   });
@@ -116,18 +127,15 @@ export async function listPosts(
 }
 
 export async function getPost(me: Profile, id: string) {
-  const access = isStaff(me) ? {} : await readable(me, await connectionIds(me.id));
-  const blocked = await blockedIds(me.id);
+  const [connected, blocked] = await Promise.all([connectionIds(me.id), blockedIds(me.id)]);
+  const access = isStaff(me) ? {} : readable(me, connected, blocked);
+  const comments = readableComments(me, { blocked, connected });
   return getDb().post.findFirst({
     where: { AND: [{ id }, access] },
     include: {
-      ...postInclude(me.id),
+      ...postInclude(me.id, comments),
       comments: {
-        where: {
-          hiddenAt: null,
-          authorId: { notIn: blocked },
-          author: { accountStatus: { not: "BANNED" } },
-        },
+        where: comments,
         orderBy: { createdAt: "asc" },
         take: 200,
         include: { author: person },

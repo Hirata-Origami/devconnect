@@ -102,7 +102,7 @@ export default async function ProfilePage({ params }: PageProps<"/u/[handle]">) 
 
         <section className={`${card} flex flex-col gap-5`} aria-labelledby="work">
           <h2 id="work" className={heading}>
-            What their GitHub shows
+            What {own ? "your" : "their"} GitHub shows
           </h2>
           {skills.length > 0 ? (
             <SkillBands skills={skills.slice(0, TOP_SKILLS)} />
@@ -126,7 +126,7 @@ export default async function ProfilePage({ params }: PageProps<"/u/[handle]">) 
         {known.length > 0 && (
           <section className="flex flex-col gap-3" aria-labelledby="vouched">
             <h2 id="vouched" className={heading}>
-              Vouched for by people they know
+              Skills
             </h2>
             <ul className="flex flex-wrap gap-2">
               {known.map(([key, name]) => {
@@ -154,9 +154,10 @@ export default async function ProfilePage({ params }: PageProps<"/u/[handle]">) 
                 );
               })}
             </ul>
-            {canVouch && (
+            {(canVouch || reputation.vouches.size > 0) && (
               <p className="text-ink-quiet text-sm">
-                Pick the skills you&apos;ve seen for yourself.
+                {reputation.vouches.size > 0 && "The number is how many people vouch for it. "}
+                {canVouch && "Pick the skills you've seen for yourself."}
               </p>
             )}
           </section>

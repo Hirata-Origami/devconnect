@@ -74,6 +74,9 @@ export function canApply(
 ): Verdict {
   if (rel.blocked) return no("This project isn't available.");
   if (actor.id === owner.id) return no("This is your project.");
+  // Asking to join opens contact and carries a message, so the age rule holds here too.
+  if (actor.ageBand === "ADULT" && owner.ageBand === "TEEN" && !rel.connected)
+    return no("This project isn't available.");
   if (actor.ageBand === "TEEN" && project.paid)
     return no("Paid seats are for people 18 and older.");
   return OK;

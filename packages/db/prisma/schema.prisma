@@ -605,8 +605,10 @@ model Message {
   senderId       String       @db.Uuid
   sender         Profile      @relation(fields: [senderId], references: [id], onDelete: Cascade)
   body           String
-  /// Deleted by the sender or a moderator. The row stays so reports keep their evidence.
+  /// Deleted by the sender. The row stays so reports keep their evidence.
   deletedAt      DateTime?
+  /// Removed by a moderator. Kept apart, so restoring never undoes the sender's own deletion.
+  hiddenAt       DateTime?
   createdAt      DateTime     @default(now())
 
   @@index([conversationId, createdAt(sort: Desc)])

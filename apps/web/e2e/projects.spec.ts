@@ -50,7 +50,7 @@ test("a matching person is shown the project with the reason, and asks to join",
   const fits = joinerPage.getByRole("region", { name: "Seats that fit you" });
   await expect(fits.getByRole("link", { name: title })).toBeVisible();
   await expect(
-    fits.getByText("Needs backend, which you do, and you know fastapi.").first(),
+    fits.getByText("The backend seat matches your role, and you know fastapi.").first(),
   ).toBeVisible();
 
   await joinerPage.goto(projectUrl);

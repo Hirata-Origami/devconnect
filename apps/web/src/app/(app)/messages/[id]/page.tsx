@@ -4,10 +4,8 @@ import { notFound } from "next/navigation";
 import { z } from "zod";
 import { ActionButton } from "@/components/action-form";
 import { title } from "@/components/ui";
-import { listMessages, requireConversation } from "@/server/chat/service";
+import { listMessages, requireConversation, whyClosed } from "@/server/chat/service";
 import { ActionError } from "@/server/errors";
-import { canMessage } from "@/server/people/policy";
-import { relationBetween } from "@/server/people/relations";
 import { requireProfile } from "@/server/session";
 import { leaveGroup } from "../actions";
 import { Thread } from "./thread";
@@ -35,13 +33,7 @@ export default async function ConversationPage({
     .filter((m) => m.profileId !== profile.id)
     .map((m) => m.profile);
   const other = others[0];
-  let closed: string | null = null;
-  if (conversation.kind === "DIRECT") {
-    const verdict = other
-      ? canMessage(profile, other, await relationBetween(profile.id, other.id))
-      : ({ ok: false, reason: "This person isn't available." } as const);
-    if (!verdict.ok) closed = verdict.reason;
-  }
+  const closed = await whyClosed(profile, conversation);
   const heading =
     conversation.project?.title ?? conversation.title ?? other?.displayName ?? "Someone who left";
 

@@ -11,6 +11,7 @@
     "migrate:dev": "prisma migrate dev",
     "migrate:deploy": "prisma migrate deploy",
     "check:rls": "node --env-file-if-exists=../../.env scripts/check-rls.mjs",
+    "make-admin": "node --env-file-if-exists=../../.env scripts/make-admin.mjs",
     "studio": "prisma studio",
     "typecheck": "prisma generate && tsc --noEmit",
     "postinstall": "prisma generate"

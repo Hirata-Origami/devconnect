@@ -1,3 +1,4 @@
+import { getDb } from "@devconnect/db";
 import { expect, test, type Page } from "@playwright/test";
 import { canListen, createMember, deleteTestUser, pageAs, type Member } from "./helpers.ts";
 
@@ -93,7 +94,27 @@ test("posts reach the network, and cheers and comments reach the author", async 
   await expect(evePage.getByText("Nothing from your network yet.")).toBeVisible();
 });
 
-test("blocking ends the connection and closes the thread", async () => {
+test("blocking ends the connection, and closes the thread and shared groups", async () => {
+  // Eve knows both, so all three can share a group.
+  const db = getDb();
+  const pair = (a: Member, b: Member) =>
+    a.id < b.id ? { lowId: a.id, highId: b.id } : { lowId: b.id, highId: a.id };
+  await db.connection.createMany({
+    data: [ana, ben].map((x) => ({
+      ...pair(eve, x),
+      requestedById: eve.id,
+      status: "ACCEPTED" as const,
+    })),
+  });
+  await evePage.goto("/messages/new");
+  await evePage.getByLabel("Group name").fill("Tide club");
+  await evePage.getByRole("checkbox", { name: "Ana Ode" }).check();
+  await evePage.getByRole("checkbox", { name: "Ben Bit" }).check();
+  await evePage.getByRole("button", { name: "Start group" }).click();
+  await expect(evePage.getByRole("heading", { name: "Tide club" })).toBeVisible();
+  await expect(evePage).toHaveURL(/\/messages\/[0-9a-f-]{36}$/);
+  const group = new URL(evePage.url()).pathname;
+
   benPage.on("dialog", (d) => d.accept());
   await benPage.goto(`/u/${ana.handle}`);
   await benPage.getByRole("button", { name: "Block" }).click();
@@ -102,4 +123,9 @@ test("blocking ends the connection and closes the thread", async () => {
   await anaPage.goto(thread);
   await expect(anaPage.getByText("This person isn't available.")).toBeVisible();
   await expect(anaPage.getByRole("button", { name: "Send" })).toHaveCount(0);
+
+  await anaPage.goto(group);
+  await expect(anaPage.getByText("You can't write in this group any more.")).toBeVisible();
+  await evePage.reload();
+  await expect(evePage.getByRole("button", { name: "Send" })).toBeVisible();
 });

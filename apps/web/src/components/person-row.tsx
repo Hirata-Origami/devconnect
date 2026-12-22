@@ -20,7 +20,7 @@ export function PersonRow({
   return (
     <li className="flex flex-wrap items-start gap-4 py-4 first:pt-0 last:pb-0">
       <Avatar person={person} />
-      <div className="min-w-40 flex-1 basis-60">
+      <div className="min-w-40 flex-1 basis-44">
         <Link href={`/u/${person.handle}`} className="font-semibold hover:underline">
           {person.displayName}
         </Link>

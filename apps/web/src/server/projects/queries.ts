@@ -8,7 +8,7 @@ import {
   type WorkMode,
 } from "@devconnect/db";
 import { notFound } from "next/navigation";
-import { blockedIds } from "../people/relations";
+import { blockedIds, connectionIds } from "../people/relations";
 import { isStaff } from "../session";
 
 const person = { select: { id: true, handle: true, displayName: true, avatarUrl: true } } as const;
@@ -31,10 +31,20 @@ export type ProjectCardData = Prisma.ProjectGetPayload<{ include: typeof project
 
 /** Projects this person may see in lists. */
 export async function visibleProjects(me: Profile): Promise<Prisma.ProjectWhereInput> {
+  const [blocked, connected] = await Promise.all([blockedIds(me.id), connectionIds(me.id)]);
   return {
     hiddenAt: null,
     owner: { accountStatus: { not: "BANNED" } },
-    ownerId: { notIn: await blockedIds(me.id) },
+    ownerId: { notIn: blocked },
+    // Adults don't come across projects led by teens they aren't connected with.
+    ...(me.ageBand === "ADULT"
+      ? {
+          OR: [
+            { owner: { ageBand: "ADULT" as const } },
+            { ownerId: { in: [...connected, me.id] } },
+          ],
+        }
+      : {}),
     ...(me.ageBand === "TEEN" ? { compensation: { not: "PAID" as const } } : {}),
   };
 }

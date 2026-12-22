@@ -22,7 +22,7 @@ Dashboard layouts change from time to time. If a menu path below doesn't match w
 | 3   | Google login                           | Phase 1   | none (set inside Supabase)                                                                                              |
 | 4   | GitHub login                           | Phase 1   | none (set inside Supabase)                                                                                              |
 | 5   | GitHub App (repo analysis)             | Phase 2   | `GITHUB_APP_*`, `SMEE_URL`                                                                                              |
-| 6   | LLM keys (Gemini + optional others)    | Phase 2   | `GOOGLE_GENERATIVE_AI_API_KEY`, optional `GROQ_API_KEY`, `OPENROUTER_API_KEY`, `CEREBRAS_API_KEY`, `MISTRAL_API_KEY`    |
+| 6   | LLM keys (optional, Groq recommended)  | Optional  | `GROQ_API_KEY`, `OPENROUTER_API_KEY`, `CEREBRAS_API_KEY`, `MISTRAL_API_KEY`, `GOOGLE_GENERATIVE_AI_API_KEY`             |
 | 7   | Inngest (background jobs)              | Phase 2   | `INNGEST_EVENT_KEY`, `INNGEST_SIGNING_KEY` (production only)                                                            |
 | 8   | Upstash Redis                          | Phase 2   | `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN`                                                                    |
 | 9   | Resend (email)                         | Phase 6   | `RESEND_API_KEY`, `EMAIL_FROM`                                                                                          |
@@ -34,12 +34,12 @@ Dashboard layouts change from time to time. If a menu path below doesn't match w
 
 ## 1. Supabase (phase 1)
 
-Supabase gives us Postgres (with `pgvector` for recommendations), authentication, realtime chat and file storage.
+Supabase gives us Postgres, authentication and realtime messaging.
 
 1. Sign up at https://supabase.com and click **New project**.
    - Name: `devconnect`
    - Database password: generate a strong one and **save it in your password manager**. You need it for the DB URLs below.
-   - Region: the one closest to most of your users.
+   - Region: the one closest to most of your users. Pages make several database round trips, so `apps/web/vercel.json` pins the app to the same region (`fra1` for Supabase's Frankfurt). Change both together.
 2. **API URL and keys.** Open **Project Settings → API Keys**.
    - Copy the **Publishable key** (starts with `sb_publishable_`) into `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`.
    - Copy a **Secret key** (starts with `sb_secret_`) into `SUPABASE_SECRET_KEY`. This key bypasses all security rules. Keep it server-only and never put it in a `NEXT_PUBLIC_` variable.
@@ -122,36 +122,38 @@ The GitHub App lets each user choose exactly which repos (public and private) De
 
      Then move the `.pem` file somewhere safe outside the repo, or delete it. Never commit it.
 
-**Running it locally** takes three terminals: `pnpm dev`, `pnpm dev:jobs` (background jobs) and `pnpm dev:webhooks` (forwards GitHub webhooks from `SMEE_URL`). Then sign in, link GitHub on the home page, and click **Choose repositories**.
+**Running it locally** takes three terminals: `pnpm dev`, `pnpm dev:jobs` (background jobs) and `pnpm dev:webhooks` (forwards GitHub webhooks from `SMEE_URL`). Then sign in, link GitHub in settings, and click **Choose repositories**.
 
 **Note on organization repos:** a user's contributions to an organization's repos are only visible if that organization also installs the app. Personal repos work immediately.
 
-## 6. LLM API keys (phase 2)
+## 6. LLM API keys (optional)
 
-DevConnect's AI layer can use any provider with a free tier. It tries each model in `LLM_CHAIN_FAST` / `LLM_CHAIN_SMART` in order, skips providers without a key, and moves to the next one when a model hits its rate limit. More keys means more free capacity. You need **at least one**; Gemini is recommended because it also provides the embeddings used for recommendations.
+An LLM does one job: it checks public posts, comments, projects and Pages written by adults for content that breaks the rules. Suggestions and GitHub analysis don't use one. Without a key, the built-in rules and people's reports still work.
 
-| Provider                        | Get a key                           | Env var                        | Notes                                                                                                                                      |
-| ------------------------------- | ----------------------------------- | ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| **Google Gemini** (recommended) | https://aistudio.google.com/apikey  | `GOOGLE_GENERATIVE_AI_API_KEY` | Free limits are per model and shown in AI Studio. Free-tier prompts may be used by Google to improve its products. Also powers embeddings. |
-| Groq                            | https://console.groq.com/keys       | `GROQ_API_KEY`                 | Very fast, generous daily request limits; token-per-day limits are usually what you hit first.                                             |
-| OpenRouter                      | https://openrouter.ai/settings/keys | `OPENROUTER_API_KEY`           | Many `:free` models. Low daily cap (about 50 requests) unless you buy a one-time small credit pack.                                        |
-| Cerebras                        | https://cloud.cerebras.ai           | `CEREBRAS_API_KEY`             | Free tier terms have changed recently; check the console before relying on it.                                                             |
-| Mistral                         | https://console.mistral.ai          | `MISTRAL_API_KEY`              | Free tier availability has changed recently; check before relying on it.                                                                   |
+DevConnect tries each model in `LLM_CHAIN_FAST` in order, skips providers without a key, and moves on when a model hits its rate limit.
 
-Free-tier limits change often. Check each provider's own rate-limit page rather than trusting any blog's numbers.
+| Provider               | Get a key                           | Env var                        | Notes                                                                                           |
+| ---------------------- | ----------------------------------- | ------------------------------ | ----------------------------------------------------------------------------------------------- |
+| **Groq** (recommended) | https://console.groq.com/keys       | `GROQ_API_KEY`                 | Fast, with generous daily request limits.                                                       |
+| OpenRouter             | https://openrouter.ai/settings/keys | `OPENROUTER_API_KEY`           | Many `:free` models with a low daily cap.                                                       |
+| Cerebras               | https://cloud.cerebras.ai           | `CEREBRAS_API_KEY`             | Check the current free tier first.                                                              |
+| Mistral                | https://console.mistral.ai          | `MISTRAL_API_KEY`              | Check the current free tier first.                                                              |
+| Google Gemini          | https://aistudio.google.com/apikey  | `GOOGLE_GENERATIVE_AI_API_KEY` | Only used when `ADULTS_ONLY=true`. Google's API terms forbid apps that people under 18 may use. |
 
-**Private repos and `LLM_CHAIN_PRIVATE`.** Free tiers (Gemini's included) may use your prompts to train or improve models. DevConnect never sends private repo code to the regular chains. Code from private repos is only reviewed by models listed in `LLM_CHAIN_PRIVATE`, which should contain only providers or paid plans whose terms say prompts are not used for training. Leave it empty and private repos are still analyzed, from metadata, languages, dependencies and activity, but no code is sent to an LLM.
+**Who can join decides which providers you can use.** With `ADULTS_ONLY=false` (the default), people of 13 and older can join and Google models are skipped. With `ADULTS_ONLY=true`, the minimum age is 18 and every provider can be used. Pick one before real users arrive: switching to adults-only later doesn't remove members under 18.
 
-**Embeddings are pinned.** `EMBEDDING_MODEL` and `EMBEDDING_DIMENSIONS` decide the vector size stored in the database. Don't change them casually: switching means re-computing every stored embedding (we'll have a script for that).
+Free tiers may train on what they receive. That's why nothing written by members under 18, no message and no repository content is ever sent.
 
 ## 7. Inngest: background jobs (phase 2)
 
-Inngest runs the slow work: GitHub analysis, embeddings, moderation, notification fan-out.
+Inngest runs the slow work: GitHub analysis, content checks, the daily email and daily upkeep (18th birthdays, expired suspensions, clean-up).
 
 - **Local development needs no keys.** Keep `INNGEST_DEV=1` in `.env` and run the Inngest dev server with `pnpm dev:jobs` next to `pnpm dev`. Its dashboard at http://localhost:8288 shows every run and step.
 - For production, sign up at https://www.inngest.com, create an app, and copy the **Event Key** into `INNGEST_EVENT_KEY` and the **Signing Key** into `INNGEST_SIGNING_KEY`. Both are in the Inngest dashboard (look under **Manage** or the environment's settings). Alternatively, install the Inngest integration from the Vercel Marketplace in phase 8 and it sets these for you.
 
-## 8. Upstash Redis: cache and rate limits (phase 2)
+## 8. Upstash Redis: rate limits (optional)
+
+Without it, rate limits are counted in Postgres, which is fine for a beta.
 
 1. Sign up at https://console.upstash.com and click **Create Database** (Redis).
 2. Pick the region closest to your Supabase region.
@@ -177,16 +179,23 @@ Public key into `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, private key into `VAPID_PRIVATE_
 - **Sentry** (errors): sign up at https://sentry.io, create a **Next.js** project, copy the **DSN** into `NEXT_PUBLIC_SENTRY_DSN`. Create an auth token under **Settings → Auth Tokens** (for source-map upload) and set `SENTRY_AUTH_TOKEN`, `SENTRY_ORG` and `SENTRY_PROJECT` (the org and project slugs from the URL).
 - **PostHog** (product analytics): sign up at https://posthog.com, open **Project settings**, copy the **Project API key** into `NEXT_PUBLIC_POSTHOG_KEY`. If you chose the EU region, change `NEXT_PUBLIC_POSTHOG_HOST` to `https://eu.i.posthog.com`.
 
-## 12. Vercel: hosting (phase 8)
+## 12. Vercel: hosting
 
-We'll do this together at deploy time:
+1. Sign up at https://vercel.com with GitHub and import `Hirata-Origami/devconnect`. Set **Root Directory** to `apps/web`. The region comes from `apps/web/vercel.json`.
+2. Add the variables from `.env` under **Settings → Environment Variables**, with these changes:
+   - `NEXT_PUBLIC_APP_URL` is the production URL.
+   - Leave out `INNGEST_DEV` and `SMEE_URL`. With `INNGEST_DEV` set, production would try to reach a job server on localhost.
+3. **Supabase → Authentication → URL Configuration:** set the Site URL to the production URL and add exactly `https://<your-domain>/auth/callback` as a redirect URL. Remove `http://localhost:3000/**`, or keep local development on a separate Supabase project.
+4. **GitHub App:** set the webhook URL to `https://<your-domain>/api/github/webhook`, the Setup URL to `https://<your-domain>/github/setup`, and the Callback URL to `https://<your-domain>/api/github/callback`. One app has one webhook URL, so create a second app for local development.
+5. **Google and the GitHub OAuth App:** add the production URL as an origin and homepage. The callback stays on Supabase.
+6. **Inngest:** in the dashboard, sync the app at `https://<your-domain>/api/inngest`. Check that four functions appear.
 
-1. Sign up at https://vercel.com with GitHub and import `Hirata-Origami/devconnect`.
-2. Add every variable from `.env` under **Settings → Environment Variables**, changing `NEXT_PUBLIC_APP_URL` to the production URL.
-3. Update the production URLs in Supabase (Site URL, Redirect URLs), Google (origins), the GitHub OAuth App and the GitHub App (homepage, callback, webhook URL becomes `https://<your-domain>/api/github/webhook`).
+## 13. Make yourself an admin
 
----
+Sign in once, then run this with your handle:
 
-## When you're done with a phase
+```powershell
+pnpm --filter @devconnect/db make-admin <handle>
+```
 
-Tell me "phase 1 keys are in" (or whichever phase). I'll run the env check and the database migrations. Don't send the values themselves.
+Admins see **Moderation** in the header, and can make other adults moderators under **Moderation → Accounts**.

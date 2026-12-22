@@ -50,6 +50,11 @@ describe("adult and teen", () => {
     expect(canInvite(adult, teen, rel({ connected: true }), { paid: true }).ok).toBe(false);
   });
 
+  it("an adult can't reach a teen by asking to join their project", () => {
+    expect(canApply(adult, teen, rel(), free).ok).toBe(false);
+    expect(canApply(adult, teen, rel({ connected: true }), free).ok).toBe(true);
+  });
+
   it("the refusal never reveals that the target is a teen", () => {
     const verdict = canConnect(adult, teen, rel());
     expect(verdict).toEqual(canConnect(adult, adult2, rel({ blocked: true })));
