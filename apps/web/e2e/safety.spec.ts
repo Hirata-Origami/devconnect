@@ -75,11 +75,11 @@ test("an adult can't reach a teen through a project or a comment either", async 
   await authorPage.goto("/projects?q=homework");
   await expect(authorPage.getByText("No projects match.")).toBeVisible();
   await authorPage.goto(`/projects/${slug}`);
-  await authorPage.locator("summary", { hasText: "backend" }).click();
-  await authorPage.getByLabel("Message to the team (optional)").fill("Hi there");
-  await authorPage.getByRole("button", { name: "Ask to join" }).click();
-  await expect(authorPage.getByText("This project isn't available.")).toBeVisible();
-  expect(await db.seatRequest.count({ where: { senderId: author.id } })).toBe(0);
+  await expect(authorPage.getByText("Homework planner")).toHaveCount(0);
+  await expect(authorPage.getByRole("button", { name: "Ask to join" })).toHaveCount(0);
+  await authorPage.goto(`/u/${teen.handle}`);
+  await expect(authorPage.getByRole("heading", { name: teen.name })).toBeVisible();
+  await expect(authorPage.getByText("Homework planner")).toHaveCount(0);
 
   await authorPage.goto(`/posts/${post.id}`);
   await expect(authorPage.getByText("What are you building?")).toBeVisible();

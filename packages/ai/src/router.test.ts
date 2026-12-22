@@ -54,6 +54,14 @@ describe("createAiRouter.run", () => {
     expect(used).toBe("google:flash");
   });
 
+  it("moves on when a model hangs", async () => {
+    const router = createAiRouter({ env, modelFactory: fakeModel, callTimeoutMs: 20 });
+    const used = await router.run("fast", ({ modelKey }) =>
+      modelKey === "google:flash" ? new Promise<string>(() => {}) : Promise.resolve(modelKey),
+    );
+    expect(used).toBe("groq:oss");
+  });
+
   it("falls back on 429 and cools the limited model down", async () => {
     let now = 0;
     const cooldowns = new MemoryCooldownStore(() => now);

@@ -7,7 +7,7 @@ import { Avatar } from "@/components/avatar";
 import { SeatRing } from "@/components/seats";
 import { button, card, heading, title } from "@/components/ui";
 import { TASK_STATUS } from "@/server/projects/labels";
-import { getProjectFor } from "@/server/projects/queries";
+import { getProjectFor, pendingRequests } from "@/server/projects/queries";
 import { requireProfile } from "@/server/session";
 import {
   addSeat,
@@ -40,25 +40,7 @@ export default async function TeamPage({ params }: PageProps<"/projects/[slug]/t
     lead && project.status === "ACTIVE" && !project.hiddenAt
       ? suggestPeopleForProject(profile, project)
       : [],
-    lead
-      ? db.seatRequest.findMany({
-          where: { projectId: project.id, status: "PENDING" },
-          orderBy: { createdAt: "asc" },
-          include: {
-            seat: true,
-            profile: {
-              select: {
-                id: true,
-                handle: true,
-                displayName: true,
-                avatarUrl: true,
-                headline: true,
-                skills: { orderBy: { score: "desc" }, take: 5, select: { name: true } },
-              },
-            },
-          },
-        })
-      : [],
+    lead ? pendingRequests(profile, project.id) : [],
   ]);
   const members = project.members.map((m) => ({ id: m.profileId, name: m.profile.displayName }));
   const owner = mine.role === "OWNER";

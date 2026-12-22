@@ -22,12 +22,16 @@ export interface AiRouterOptions {
   transientCooldownMs?: number;
   /** Long pause for a link with a bad key or retired model, so we stop paying a round trip for it. */
   misconfiguredCooldownMs?: number;
+  /** How long one model may take before the next one gets its turn. */
+  callTimeoutMs?: number;
   /** Builds the model object; overridable in tests. */
   modelFactory?: (provider: ProviderId, model: string, apiKey: string) => LanguageModel;
   onAttempt?: (task: AiTask, attempt: Attempt) => void;
 }
 
 export interface ModelContext {
+  /** Aborts when this model has used up its time. */
+  signal: AbortSignal;
   model: LanguageModel;
   /** `provider:model`, for logging and for storing alongside generated data. */
   modelKey: string;
@@ -52,6 +56,7 @@ export function createAiRouter(options: AiRouterOptions) {
     transient: options.transientCooldownMs ?? 10_000,
     misconfigured: options.misconfiguredCooldownMs ?? 30 * 60_000,
   };
+  const callTimeoutMs = options.callTimeoutMs ?? 20_000;
   const modelFactory = options.modelFactory ?? createLanguageModel;
 
   function apiKeyFor(provider: ProviderId): string | undefined {
@@ -83,7 +88,13 @@ export function createAiRouter(options: AiRouterOptions) {
       }
 
       try {
-        return await fn({ model: modelFactory(link.provider, link.model, apiKey), modelKey: key });
+        const model = modelFactory(link.provider, link.model, apiKey);
+        const signal = AbortSignal.timeout(callTimeoutMs);
+        // Raced, so a call that ignores the signal still can't hold up the chain.
+        const timedOut = new Promise<never>((_, reject) => {
+          signal.addEventListener("abort", () => reject(signal.reason), { once: true });
+        });
+        return await Promise.race([fn({ model, modelKey: key, signal }), timedOut]);
       } catch (error) {
         const failure = classifyFailure(error);
         const message = error instanceof Error ? error.message : String(error);
@@ -106,11 +117,14 @@ export function createAiRouter(options: AiRouterOptions) {
     task: AiTask,
     args: Omit<Parameters<typeof generateText>[0], "model" | "maxRetries">,
   ) {
-    return run(task, async ({ model, modelKey }) => {
+    return run(task, async ({ model, modelKey, signal }) => {
       // Retries are ours to manage: falling through to another model beats retrying an exhausted one.
-      const result = await generateText({ ...args, model, maxRetries: 0 } as Parameters<
-        typeof generateText
-      >[0]);
+      const result = await generateText({
+        ...args,
+        model,
+        maxRetries: 0,
+        abortSignal: signal,
+      } as Parameters<typeof generateText>[0]);
       return { result, modelKey };
     });
   }

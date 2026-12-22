@@ -8,7 +8,7 @@ import {
   type WorkMode,
 } from "@devconnect/db";
 import { notFound } from "next/navigation";
-import { blockedIds, connectionIds } from "../people/relations";
+import { blockedIds, connectionIds, relationBetween, relationsWith } from "../people/relations";
 import { isStaff } from "../session";
 
 const person = { select: { id: true, handle: true, displayName: true, avatarUrl: true } } as const;
@@ -103,10 +103,54 @@ export async function getProjectFor(me: Profile, slug: string) {
   });
   if (!project) notFound();
   const mine = project.members.find((m) => m.profileId === me.id) ?? null;
+  const rel = await relationBetween(me.id, project.ownerId);
   if (!mine && !isStaff(me)) {
     if (project.hiddenAt || project.owner.accountStatus === "BANNED") notFound();
-    if ((await blockedIds(me.id)).includes(project.ownerId)) notFound();
+    if (rel.blocked) notFound();
+    if (me.ageBand === "ADULT" && project.owner.ageBand === "TEEN" && !rel.connected) {
+      // Same rule as the lists, unless someone on the team invited them.
+      const invited = await getDb().seatRequest.count({
+        where: { projectId: project.id, profileId: me.id, kind: "INVITE", status: "PENDING" },
+      });
+      if (!invited) notFound();
+    }
   }
   const lead = mine?.role === "OWNER" || mine?.role === "MAINTAINER";
   return { project, mine, lead };
+}
+
+/**
+ * Requests waiting on a team, as this lead may see them. Checked on every read, because
+ * roles, blocks and connections change after a request was sent.
+ */
+export async function pendingRequests(me: Profile, projectId: string) {
+  const rows = await getDb().seatRequest.findMany({
+    where: { projectId, status: "PENDING" },
+    orderBy: { createdAt: "asc" },
+    include: {
+      seat: true,
+      profile: {
+        select: {
+          ...person.select,
+          ageBand: true,
+          skills: { orderBy: { score: "desc" }, take: 5, select: { name: true } },
+        },
+      },
+    },
+  });
+  const relation = await relationsWith(
+    me.id,
+    rows.map((r) => r.profileId),
+  );
+  return rows
+    .filter((r) => !relation(r.profileId).blocked)
+    .map((r) => {
+      // An adult's note never reaches a teen they aren't connected with.
+      const hideNote =
+        r.kind === "APPLICATION" &&
+        me.ageBand === "TEEN" &&
+        r.profile.ageBand === "ADULT" &&
+        !relation(r.profileId).connected;
+      return { ...r, message: hideNote ? null : r.message };
+    });
 }

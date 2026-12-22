@@ -33,6 +33,8 @@ export default defineConfig({
     // E2E_BUILT=1 tests the last `pnpm build`, which is faster and closer to production.
     command: `pnpm exec next ${process.env.E2E_BUILT ? "start" : "dev"} -p ${PORT}`,
     url: `http://localhost:${PORT}`,
+    // A running job server would act on test content (the AI check hides it mid-test).
+    env: { INNGEST_DEV: "http://localhost:1" },
     reuseExistingServer: false,
     timeout: 120_000,
   },

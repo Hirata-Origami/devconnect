@@ -2,7 +2,7 @@ import "server-only";
 import { getDb, type Profile } from "@devconnect/db";
 import { notFound } from "next/navigation";
 import { isStaff } from "../session";
-import { projectCard } from "../projects/queries";
+import { projectCard, visibleProjects } from "../projects/queries";
 import type { Relation } from "./policy";
 import { pairKey, relationBetween } from "./relations";
 import { reputationOf } from "./reputation";
@@ -59,7 +59,7 @@ export async function getProfileFor(me: Profile, handle: string) {
       db.project.findMany({
         where: {
           members: { some: { profileId: profile.id, leftAt: null } },
-          ...(own ? {} : { hiddenAt: null }),
+          ...(own || isStaff(me) ? {} : { AND: [await visibleProjects(me)] }),
           status: { not: "ARCHIVED" },
         },
         include: projectCard,

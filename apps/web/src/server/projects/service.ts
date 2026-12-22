@@ -181,24 +181,6 @@ export async function applyForSeat(me: Profile, seatId: string, message: string 
   const rel = await relationBetween(me.id, project.ownerId);
   assertAllowed(canApply(me, project.owner, rel, { paid: isPaid(project) }));
   screenText(message);
-  if (message && me.ageBand === "ADULT") {
-    // Every lead reads the message, so it can't be a way to write to a teen they don't know.
-    const teens = await getDb().projectMember.findMany({
-      where: {
-        projectId: project.id,
-        leftAt: null,
-        role: { not: "MEMBER" },
-        profile: { ageBand: "TEEN" },
-      },
-      select: { profileId: true },
-    });
-    const relation = await relationsWith(
-      me.id,
-      teens.map((t) => t.profileId),
-    );
-    if (teens.some((t) => !relation(t.profileId).connected))
-      throw new ActionError("This team doesn't take messages with requests. Ask without one.");
-  }
   await createRequest(
     {
       kind: "APPLICATION",
@@ -210,14 +192,18 @@ export async function applyForSeat(me: Profile, seatId: string, message: string 
     },
     "You already have an open request or invite for this project.",
   );
+  const recipients = await leads(project.id);
+  const relation = await relationsWith(me.id, recipients);
   await notify(
-    (await leads(project.id)).map((recipientId) => ({
-      recipientId,
-      actorId: me.id,
-      type: "seat.applied",
-      text: `asked to join ${project.title} as ${seat.role}.`,
-      href: `/projects/${project.slug}/team`,
-    })),
+    recipients
+      .filter((id) => !relation(id).blocked)
+      .map((recipientId) => ({
+        recipientId,
+        actorId: me.id,
+        type: "seat.applied",
+        text: `asked to join ${project.title} as ${seat.role}.`,
+        href: `/projects/${project.slug}/team`,
+      })),
   );
 }
 
