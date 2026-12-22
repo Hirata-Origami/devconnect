@@ -6,6 +6,7 @@ import { notify } from "../notify";
 import { isStaff } from "../session";
 
 interface Target {
+  createdAt: Date;
   subjectId: string;
   snapshot: string;
   href: string | null;
@@ -21,6 +22,7 @@ export async function loadTarget(type: TargetType, id: string): Promise<Target |
       const p = await db.profile.findUnique({ where });
       return (
         p && {
+          createdAt: p.createdAt,
           subjectId: p.id,
           snapshot: [p.displayName, p.headline, p.bio].filter(Boolean).join("\n"),
           href: `/u/${p.handle}`,
@@ -32,6 +34,7 @@ export async function loadTarget(type: TargetType, id: string): Promise<Target |
       const p = await db.project.findUnique({ where });
       return (
         p && {
+          createdAt: p.createdAt,
           subjectId: p.ownerId,
           snapshot: [p.title, p.pitch, p.description].join("\n"),
           href: `/projects/${p.slug}`,
@@ -43,6 +46,7 @@ export async function loadTarget(type: TargetType, id: string): Promise<Target |
       const p = await db.page.findUnique({ where });
       return (
         p && {
+          createdAt: p.createdAt,
           subjectId: p.ownerId,
           snapshot: `${p.name}\n${p.about}`,
           href: `/pages/${p.slug}`,
@@ -54,6 +58,7 @@ export async function loadTarget(type: TargetType, id: string): Promise<Target |
       const p = await db.post.findUnique({ where });
       return (
         p && {
+          createdAt: p.createdAt,
           subjectId: p.authorId,
           snapshot: p.body,
           href: `/posts/${p.id}`,
@@ -65,6 +70,7 @@ export async function loadTarget(type: TargetType, id: string): Promise<Target |
       const c = await db.comment.findUnique({ where });
       return (
         c && {
+          createdAt: c.createdAt,
           subjectId: c.authorId,
           snapshot: c.body,
           href: `/posts/${c.postId}`,
@@ -79,6 +85,7 @@ export async function loadTarget(type: TargetType, id: string): Promise<Target |
       });
       return (
         r && {
+          createdAt: r.createdAt,
           subjectId: r.fromId,
           snapshot: r.body,
           href: `/u/${r.to.handle}`,
@@ -88,7 +95,15 @@ export async function loadTarget(type: TargetType, id: string): Promise<Target |
     }
     case "MESSAGE": {
       const m = await db.message.findUnique({ where });
-      return m && { subjectId: m.senderId, snapshot: m.body, href: null, hidden: !!m.hiddenAt };
+      return (
+        m && {
+          createdAt: m.createdAt,
+          subjectId: m.senderId,
+          snapshot: m.body,
+          href: null,
+          hidden: !!m.hiddenAt,
+        }
+      );
     }
   }
 }
@@ -290,23 +305,36 @@ export async function setAccountStatus(
   ]);
 }
 
+/** Whether this person was under 18 on that day. */
+export function wasMinor(birthDate: Date, on: Date): boolean {
+  const eighteenth = new Date(birthDate);
+  eighteenth.setUTCFullYear(eighteenth.getUTCFullYear() + 18);
+  return on < eighteenth;
+}
+
 /**
  * Whether any of this may be a minor's writing, which is never sent to an AI provider.
- * Decided from the content itself, not from whoever saved it last: an adult maintainer
- * can edit a project a teen wrote.
+ * Decided from facts that don't change later: how old the owner was when it was created,
+ * and a permanent mark on projects. Editing, leaving, deleting an account or turning 18
+ * can't undo them.
  */
 export async function mayBeMinorsWriting(
   type: TargetType,
   id: string,
-  subjectId: string,
+  target: Pick<Target, "subjectId" | "createdAt">,
 ): Promise<boolean> {
   const db = getDb();
-  const [subject, teenMembers] = await Promise.all([
-    db.profile.findUnique({ where: { id: subjectId }, select: { ageBand: true } }),
-    // Past members too: what they wrote may still be there.
+  const [subject, project] = await Promise.all([
+    db.profile.findUnique({
+      where: { id: target.subjectId },
+      select: { ageBand: true, birthDate: true },
+    }),
     type === "PROJECT"
-      ? db.projectMember.count({ where: { projectId: id, profile: { ageBand: "TEEN" } } })
-      : 0,
+      ? db.project.findUnique({ where: { id }, select: { hadMinor: true } })
+      : { hadMinor: false },
   ]);
-  return subject?.ageBand !== "ADULT" || teenMembers > 0;
+  if (!subject || !project) return true;
+  return (
+    subject.ageBand !== "ADULT" || project.hadMinor || wasMinor(subject.birthDate, target.createdAt)
+  );
 }

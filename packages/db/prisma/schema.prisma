@@ -299,6 +299,9 @@ model Project {
   /// Set by moderation: only the team and moderators can see it.
   hiddenAt     DateTime?
   shippedAt    DateTime?
+  /// Set once anyone under 18 has been on the team, and never cleared: this project's text
+  /// may be theirs, so it's never sent to an AI provider.
+  hadMinor     Boolean       @default(false)
   createdAt    DateTime      @default(now())
   updatedAt    DateTime      @updatedAt
 

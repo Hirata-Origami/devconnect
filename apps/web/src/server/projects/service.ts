@@ -62,6 +62,7 @@ export async function createProject(me: Profile, input: NewProjectInput) {
           ...data,
           slug,
           ownerId: me.id,
+          hadMinor: me.ageBand === "TEEN",
           members: { create: { profileId: me.id, role: "OWNER", title: myRole } },
           seats: { create: seats.map((s, position) => ({ ...s, position })) },
           conversation: {
@@ -324,6 +325,8 @@ export async function decideRequest(me: Profile, requestId: string, accept: bool
       data: { memberId: member.id },
     });
     if (taken.count === 0) throw new ActionError("That seat was just filled.");
+    if (profile.ageBand === "TEEN")
+      await tx.project.update({ where: { id: project.id }, data: { hadMinor: true } });
     if (project.conversation) {
       const key = { conversationId: project.conversation.id, profileId: profile.id };
       await tx.conversationMember.upsert({

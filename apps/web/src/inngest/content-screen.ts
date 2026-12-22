@@ -14,7 +14,7 @@ export const contentScreen = inngest.createFunction(
     const verdict = await step.run("ask", async () => {
       const target = await loadTarget(type, id);
       if (!target || target.hidden) return null;
-      if (await mayBeMinorsWriting(type, id, target.subjectId)) return null;
+      if (await mayBeMinorsWriting(type, id, target)) return null;
       try {
         const { result } = await getAi().text("fast", {
           ...screenPrompt(target.snapshot),
