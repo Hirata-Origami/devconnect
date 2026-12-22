@@ -22,7 +22,7 @@ export function queueScreening(
   id: string,
   author: Profile,
 ): void {
-  // Teens' writing is never sent to an AI provider.
+  // Saves a pointless job. The job itself decides what may be sent (mayBeMinorsWriting).
   if (author.ageBand !== "ADULT") return;
   after(async () => {
     try {

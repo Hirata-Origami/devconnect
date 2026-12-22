@@ -172,7 +172,7 @@ Run once and copy the two keys:
 npx web-push generate-vapid-keys
 ```
 
-Public key into `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, private key into `VAPID_PRIVATE_KEY`, and set `VAPID_SUBJECT` to `mailto:` plus your email.
+Public key into `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, private key into `VAPID_PRIVATE_KEY`, and set `VAPID_SUBJECT` to `mailto:` plus an address you read. Push services use it to reach you, and some refuse placeholder addresses.
 
 ## 11. Sentry and PostHog (optional)
 
@@ -185,7 +185,7 @@ Public key into `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, private key into `VAPID_PRIVATE_
 2. Add the variables from `.env` under **Settings → Environment Variables**, with these changes:
    - `NEXT_PUBLIC_APP_URL` is the production URL.
    - Leave out `INNGEST_DEV` and `SMEE_URL`. With `INNGEST_DEV` set, production would try to reach a job server on localhost.
-3. **Supabase → Authentication → URL Configuration:** set the Site URL to the production URL and add exactly `https://<your-domain>/auth/callback` as a redirect URL. Remove `http://localhost:3000/**`, or keep local development on a separate Supabase project.
+3. **Supabase → Authentication → URL Configuration:** set the Site URL to the production URL and add `https://<your-domain>/auth/callback**` as a redirect URL (linking GitHub returns with a `?next=` after the path, which the `**` covers). Remove `http://localhost:3000/**`, or keep local development on a separate Supabase project.
 4. **GitHub App:** set the webhook URL to `https://<your-domain>/api/github/webhook`, the Setup URL to `https://<your-domain>/github/setup`, and the Callback URL to `https://<your-domain>/api/github/callback`. One app has one webhook URL, so create a second app for local development.
 5. **Google and the GitHub OAuth App:** add the production URL as an origin and homepage. The callback stays on Supabase.
 6. **Inngest:** in the dashboard, sync the app at `https://<your-domain>/api/inngest`. Check that four functions appear.

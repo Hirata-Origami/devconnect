@@ -57,8 +57,10 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
 
       {profile.ageBand === "TEEN" && (
         <p className="bg-joined-soft text-on-joined-soft rounded-control p-4 text-sm leading-relaxed">
-          Your account has extra protections: adults can&apos;t message, invite or find you unless
-          you&apos;re connected, and paid projects are for people 18 and older.
+          Your account has extra protections: adults you aren&apos;t connected with can&apos;t
+          message you directly, invite you or find you in search. If you join a team, everyone on it
+          can write in the team chat, and you can report any message. Paid projects are for people
+          18 and older.
         </p>
       )}
 

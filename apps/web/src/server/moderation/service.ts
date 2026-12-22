@@ -289,3 +289,24 @@ export async function setAccountStatus(
     }),
   ]);
 }
+
+/**
+ * Whether any of this may be a minor's writing, which is never sent to an AI provider.
+ * Decided from the content itself, not from whoever saved it last: an adult maintainer
+ * can edit a project a teen wrote.
+ */
+export async function mayBeMinorsWriting(
+  type: TargetType,
+  id: string,
+  subjectId: string,
+): Promise<boolean> {
+  const db = getDb();
+  const [subject, teenMembers] = await Promise.all([
+    db.profile.findUnique({ where: { id: subjectId }, select: { ageBand: true } }),
+    // Past members too: what they wrote may still be there.
+    type === "PROJECT"
+      ? db.projectMember.count({ where: { projectId: id, profile: { ageBand: "TEEN" } } })
+      : 0,
+  ]);
+  return subject?.ageBand !== "ADULT" || teenMembers > 0;
+}

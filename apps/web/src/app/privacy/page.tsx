@@ -26,13 +26,13 @@ export default function PrivacyPage() {
           heading: "Who sees what",
           body: [
             "Your profile, projects and posts are visible to signed-in members. Messages are visible to the people in the conversation. If someone reports a message, moderators can read that message.",
-            "If you're under 18, adults you aren't connected with can't find you in search or suggestions, and don't see your location, time zone or links.",
+            "If you're under 18, adults you aren't connected with can't find you in search or suggestions, and don't see your location, time zone or links. People on your team see your name there and can write in the team chat.",
           ],
         },
         {
           heading: "AI checks",
           body: [
-            "Public posts, comments, projects and Pages written by adults may be sent to an AI provider to spot content that breaks the rules. Anything written by members under 18, and every private message, is never sent.",
+            "Public posts, comments, projects and Pages written by adults may be sent to an AI provider to spot content that breaks the rules. We never send anything written by members under 18, projects that have ever had a member under 18, or private messages.",
           ],
         },
         {

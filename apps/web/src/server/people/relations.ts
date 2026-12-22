@@ -1,5 +1,6 @@
 import "server-only";
 import { getDb } from "@devconnect/db";
+import { cache } from "react";
 import type { Relation } from "./policy";
 
 export function pairKey(a: string, b: string): { lowId: string; highId: string } {
@@ -59,19 +60,19 @@ export async function relationBetween(a: string, b: string): Promise<Relation> {
   return (await relationsWith(a, [b]))(b);
 }
 
-/** Everyone who blocked this person or whom they blocked. */
-export async function blockedIds(me: string): Promise<string[]> {
+/** Everyone who blocked this person or whom they blocked. Asked once per page render. */
+export const blockedIds = cache(async (me: string): Promise<string[]> => {
   const rows = await getDb().block.findMany({
     where: { OR: [{ blockerId: me }, { blockedId: me }] },
   });
   return rows.map((r) => (r.blockerId === me ? r.blockedId : r.blockerId));
-}
+});
 
-/** Ids of the people this person is connected with. */
-export async function connectionIds(me: string): Promise<string[]> {
+/** Ids of the people this person is connected with. Asked once per page render. */
+export const connectionIds = cache(async (me: string): Promise<string[]> => {
   const rows = await getDb().connection.findMany({
     where: { status: "ACCEPTED", OR: [{ lowId: me }, { highId: me }] },
     select: { lowId: true, highId: true },
   });
   return rows.map((c) => (c.lowId === me ? c.highId : c.lowId));
-}
+});

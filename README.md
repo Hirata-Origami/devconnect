@@ -10,7 +10,7 @@ Find the people to build it with. DevConnect is a professional network where pro
 - **Connections both ways, follows one way.** Personal profiles connect; Pages and creator-mode profiles are followed.
 - **Messages:** direct, group and team, live.
 - **Reputation from teammates.** Vouches for skills, and reviews that stay sealed until both sides have written one.
-- **Safety by age.** Adults can't find or contact members under 18 they aren't connected with. Reports, an AI check on adults' public posts, a moderation queue and an audit log.
+- **Safety by age.** Adults can't search for, message or invite members under 18 they aren't connected with; a shared team's chat is the one exception. Reports, an AI check on adults' public posts, a moderation queue and an audit log.
 
 ## How it's built
 

@@ -21,7 +21,7 @@ export default function RulesPage() {
           heading: "Keep minors safe",
           body: [
             `${isAdultsOnly() ? `Members must be ${ADULT_AGE} or older.` : `Members can be as young as ${MIN_AGE}.`} Sexual content isn't allowed anywhere, and anything that endangers a minor leads to a ban and, where the law asks for it, a report to the authorities.`,
-            "Adults can't contact members under 18 they aren't connected with. Don't try to get around that.",
+            "Adults can't message or invite members under 18 they aren't connected with. The one shared place is a team's chat, which the whole team can read. Don't use it, or anything else, to get around this.",
           ],
         },
         {

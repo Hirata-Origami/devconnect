@@ -1,7 +1,7 @@
 import { AllModelsUnavailableError } from "@devconnect/ai";
 import { getAi } from "@/server/ai";
 import { parseVerdict, screenPrompt } from "@/server/moderation/screen";
-import { loadTarget, reportFromAi } from "@/server/moderation/service";
+import { loadTarget, mayBeMinorsWriting, reportFromAi } from "@/server/moderation/service";
 import { contentCreated, inngest } from "./client";
 
 /** AI check of public content by adults. Without a usable model, rules and reports still apply. */
@@ -14,6 +14,7 @@ export const contentScreen = inngest.createFunction(
     const verdict = await step.run("ask", async () => {
       const target = await loadTarget(type, id);
       if (!target || target.hidden) return null;
+      if (await mayBeMinorsWriting(type, id, target.subjectId)) return null;
       try {
         const { result } = await getAi().text("fast", {
           ...screenPrompt(target.snapshot),

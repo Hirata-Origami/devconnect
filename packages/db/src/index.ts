@@ -8,7 +8,11 @@ function createClient() {
   if (!connectionString) {
     throw new Error("DATABASE_URL is not set. See docs/SETUP.md, step 1.");
   }
-  return new PrismaClient({ adapter: new PrismaPg({ connectionString }) });
+  return new PrismaClient({
+    adapter: new PrismaPg({ connectionString }),
+    // DB_LOG=1 prints every query, for counting round trips.
+    log: process.env.DB_LOG ? ["query"] : undefined,
+  });
 }
 
 // One client per server process; dev hot reload would otherwise open a new pool each edit.
