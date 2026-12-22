@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { button, card } from "@/components/ui";
+import { isAdultsOnly } from "@/server/platform";
 import { signInWithProvider } from "../auth/actions";
 import { EmailForm } from "./email-form";
 
@@ -90,7 +91,9 @@ export default function LoginPage(props: PageProps<"/login">) {
           <span className="bg-line h-px flex-1" />
         </div>
         <EmailForm />
-        <p className="text-ink-quiet text-sm">You must be 13 or older to use DevConnect.</p>
+        <p className="text-ink-quiet text-sm">
+          You must be {isAdultsOnly() ? 18 : 13} or older to use DevConnect.
+        </p>
       </section>
     </main>
   );

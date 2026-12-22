@@ -134,5 +134,3 @@ export const githubAnalyze = inngest.createFunction(
     return step.run("save", () => saveAnalysis(profileId, collected, new Set(freshIds)));
   },
 );
-
-export const functions = [githubAnalyze];

@@ -1,11 +1,12 @@
 import { getDb, type Profile } from "@devconnect/db";
 import type { User } from "@supabase/supabase-js";
-import { button, card } from "@/components/ui";
+import { SeatRing } from "@/components/seats";
+import { button } from "@/components/ui";
 import { SkillBands, type SkillBandItem } from "@/components/skill-bands";
 import { installUrl, manageInstallationUrl } from "@/server/github/app";
 import { isAnalysisWorking, syncGitHubConnection } from "@/server/github/connection";
-import { linkGitHub } from "../auth/actions";
-import { reanalyzeGitHub } from "./actions";
+import { linkGitHub } from "@/app/auth/actions";
+import { reanalyzeGitHub } from "./github-actions";
 import { RefreshWhileWorking } from "./refresh-while-working";
 
 /** Skills shown before "Show all": enough to read at a glance. */
@@ -19,27 +20,6 @@ const NOTICES: Record<string, string> = {
     "Organization installs aren't supported yet. Install DevConnect on your personal account.",
   not_linked: "Link your GitHub account first, then choose repositories.",
 };
-
-function SeatRing() {
-  return (
-    <span
-      aria-hidden="true"
-      className="border-seat bg-seat-soft grid size-12 flex-none place-items-center rounded-full border-[3px] border-dashed"
-    >
-      <svg
-        width="18"
-        height="18"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="2.4"
-        strokeLinecap="round"
-      >
-        <path d="M12 5v14M5 12h14" />
-      </svg>
-    </span>
-  );
-}
 
 function Notice({ code }: { code?: string }) {
   const text = code ? NOTICES[code] : undefined;
@@ -63,8 +43,8 @@ function SeatCard({
   children: React.ReactNode;
 }) {
   return (
-    <div className={`${card} flex flex-col gap-4 sm:flex-row sm:items-center`}>
-      <SeatRing />
+    <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
+      <SeatRing size="md" />
       <div className="flex-1">
         <p className="font-semibold">{title}</p>
         <p className="text-ink-quiet text-sm leading-relaxed">{body}</p>
@@ -125,7 +105,7 @@ export async function GitHubSection({
   const repoCount = await getDb().gitHubRepo.count({ where: { profileId: profile.id } });
 
   return (
-    <div className={`${card} flex flex-col gap-6`}>
+    <div className="flex flex-col gap-6">
       {working && <RefreshWhileWorking />}
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>

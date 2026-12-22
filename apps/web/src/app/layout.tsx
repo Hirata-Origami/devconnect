@@ -18,6 +18,7 @@ export const metadata: Metadata = {
   title: { default: "DevConnect", template: "%s | DevConnect" },
   description:
     "Find people to build with. Projects show their open seats, profiles show real work, and every suggestion says why.",
+  icons: "/icon.svg",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

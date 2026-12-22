@@ -15,3 +15,8 @@ export const githubAnalyzeRequested = eventType("github/analyze.requested", {
     full: z.boolean(),
   }),
 });
+
+/** Public content was written by an adult and should get the AI check. */
+export const contentCreated = eventType("content/created", {
+  schema: z.object({ type: z.enum(["POST", "COMMENT", "PROJECT", "PAGE"]), id: z.string().uuid() }),
+});

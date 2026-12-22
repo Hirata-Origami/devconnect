@@ -61,9 +61,52 @@ model Profile {
   createdAt    DateTime     @default(now())
   updatedAt    DateTime     @updatedAt
 
-  github GitHubConnection?
-  repos  GitHubRepo[]
-  skills Skill[]
+  /// Self-declared skills and tools, lowercase. Shown apart from GitHub-backed evidence.
+  tags           String[]
+  platformRole   PlatformRole  @default(MEMBER)
+  accountStatus  AccountStatus @default(ACTIVE)
+  /// For SUSPENDED accounts: when access returns.
+  suspendedUntil DateTime?
+
+  github        GitHubConnection?
+  repos         GitHubRepo[]
+  skills        Skill[]
+  ownedProjects Project[]
+  memberships   ProjectMember[]
+  seatRequests  SeatRequest[]     @relation("requestSubject")
+  sentInvites   SeatRequest[]     @relation("requestSender")
+  assignedTasks Task[]
+  notifications Notification[]    @relation("recipient")
+  causedNotices Notification[]    @relation("actor")
+
+  connectionsLow      Connection[]         @relation("low")
+  connectionsHigh     Connection[]         @relation("high")
+  connectionsSent     Connection[]         @relation("requestedBy")
+  following           ProfileFollow[]      @relation("follower")
+  followers           ProfileFollow[]      @relation("followed")
+  blocksMade          Block[]              @relation("blocker")
+  blocksReceived      Block[]              @relation("blocked")
+  pages               Page[]
+  pageFollows         PageFollow[]
+  conversationMembers ConversationMember[]
+  messages            Message[]
+
+  posts                Post[]
+  comments             Comment[]
+  cheers               Cheer[]
+  endorsementsGiven    Endorsement[]      @relation("endorser")
+  endorsementsReceived Endorsement[]      @relation("endorsed")
+  reviewsGiven         Review[]           @relation("reviewer")
+  reviewsReceived      Review[]           @relation("reviewed")
+  reportsMade          Report[]           @relation("reporter")
+  reportsAbout         Report[]           @relation("subject")
+  reportsResolved      Report[]           @relation("resolver")
+  auditActions         AuditLog[]         @relation("auditActor")
+  auditSubject         AuditLog[]         @relation("auditSubject")
+  pushSubscriptions    PushSubscription[]
+
+  /// Daily email of unread notifications.
+  emailDigest Boolean @default(true)
 
   @@index([ageBand, birthDate])
   @@schema("app")
@@ -177,5 +220,582 @@ model WebhookDelivery {
   event      String
   receivedAt DateTime @default(now())
 
+  @@schema("app")
+}
+
+enum PlatformRole {
+  MEMBER
+  MODERATOR
+  ADMIN
+
+  @@schema("app")
+}
+
+enum AccountStatus {
+  ACTIVE
+  SUSPENDED
+  BANNED
+
+  @@schema("app")
+}
+
+// ---------------------------------------------------------------------------
+// Projects: a table with seats. Open seats are the roles still missing.
+// ---------------------------------------------------------------------------
+
+enum ProjectStage {
+  IDEA
+  PROTOTYPE
+  BUILDING
+  LAUNCHED
+
+  @@schema("app")
+}
+
+enum Compensation {
+  UNPAID
+  PAID
+  REVENUE_SHARE
+  EQUITY
+
+  @@schema("app")
+}
+
+enum WorkMode {
+  REMOTE
+  HYBRID
+  LOCAL
+
+  @@schema("app")
+}
+
+enum ProjectStatus {
+  ACTIVE
+  SHIPPED
+  ARCHIVED
+
+  @@schema("app")
+}
+
+model Project {
+  id           String        @id @default(uuid()) @db.Uuid
+  slug         String        @unique
+  ownerId      String        @db.Uuid
+  owner        Profile       @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  title        String
+  /// One line shown wherever the project is listed.
+  pitch        String
+  description  String
+  /// Lowercase tags: "next.js", "figma", "postgresql".
+  stack        String[]
+  stage        ProjectStage
+  compensation Compensation
+  workMode     WorkMode
+  location     String?
+  timezone     String?
+  hoursPerWeek Int?
+  repoUrl      String?
+  status       ProjectStatus @default(ACTIVE)
+  /// Set by moderation: only the team and moderators can see it.
+  hiddenAt     DateTime?
+  shippedAt    DateTime?
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+
+  seats    Seat[]
+  members  ProjectMember[]
+  requests SeatRequest[]
+  tasks    Task[]
+
+  conversation Conversation?
+
+  posts   Post[]
+  reviews Review[]
+
+  @@index([status, createdAt(sort: Desc)])
+  @@index([ownerId])
+  @@index([stack], type: Gin)
+  @@schema("app")
+}
+
+model Seat {
+  id        String         @id @default(uuid()) @db.Uuid
+  projectId String         @db.Uuid
+  project   Project        @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  /// Lowercase role, matched against Profile.roles: "backend", "product design".
+  role      String
+  skills    String[]
+  detail    String?
+  /// The member sitting here. Filled with a conditional update, so two accepts can't share a seat.
+  memberId  String?        @unique @db.Uuid
+  member    ProjectMember? @relation(fields: [memberId], references: [id], onDelete: SetNull)
+  position  Int            @default(0)
+  createdAt DateTime       @default(now())
+
+  requests SeatRequest[]
+
+  @@index([projectId])
+  @@index([role])
+  @@schema("app")
+}
+
+enum MemberRole {
+  OWNER
+  MAINTAINER
+  MEMBER
+
+  @@schema("app")
+}
+
+model ProjectMember {
+  id        String     @id @default(uuid()) @db.Uuid
+  projectId String     @db.Uuid
+  project   Project    @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  profileId String     @db.Uuid
+  profile   Profile    @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  role      MemberRole @default(MEMBER)
+  /// What they do on the team, copied from the seat they took.
+  title     String
+  joinedAt  DateTime   @default(now())
+  /// Kept after leaving, so past teammates can still review each other.
+  leftAt    DateTime?
+
+  seat Seat?
+
+  @@unique([projectId, profileId])
+  @@index([profileId])
+  @@schema("app")
+}
+
+enum SeatRequestKind {
+  /// The person asked to join.
+  APPLICATION
+  /// The team invited the person.
+  INVITE
+
+  @@schema("app")
+}
+
+enum SeatRequestStatus {
+  PENDING
+  ACCEPTED
+  DECLINED
+  WITHDRAWN
+
+  @@schema("app")
+}
+
+model SeatRequest {
+  id         String            @id @default(uuid()) @db.Uuid
+  kind       SeatRequestKind
+  status     SeatRequestStatus @default(PENDING)
+  projectId  String            @db.Uuid
+  project    Project           @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  seatId     String            @db.Uuid
+  seat       Seat              @relation(fields: [seatId], references: [id], onDelete: Cascade)
+  /// The person who would take the seat.
+  profileId  String            @db.Uuid
+  profile    Profile           @relation("requestSubject", fields: [profileId], references: [id], onDelete: Cascade)
+  /// Who sent it: the person for applications, a team lead for invites.
+  senderId   String            @db.Uuid
+  sender     Profile           @relation("requestSender", fields: [senderId], references: [id], onDelete: Cascade)
+  message    String?
+  /// "<projectId>:<profileId>" while pending, then null: one open request per person and project.
+  pendingKey String?           @unique
+  createdAt  DateTime          @default(now())
+  decidedAt  DateTime?
+
+  @@index([projectId, status])
+  @@index([profileId, status])
+  @@schema("app")
+}
+
+enum TaskStatus {
+  TODO
+  DOING
+  DONE
+
+  @@schema("app")
+}
+
+model Task {
+  id         String     @id @default(uuid()) @db.Uuid
+  projectId  String     @db.Uuid
+  project    Project    @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  title      String
+  detail     String?
+  status     TaskStatus @default(TODO)
+  assigneeId String?    @db.Uuid
+  assignee   Profile?   @relation(fields: [assigneeId], references: [id], onDelete: SetNull)
+  createdAt  DateTime   @default(now())
+  updatedAt  DateTime   @updatedAt
+
+  @@index([projectId, status])
+  @@schema("app")
+}
+
+// ---------------------------------------------------------------------------
+// Notifications and rate limits
+// ---------------------------------------------------------------------------
+
+model Notification {
+  id          String    @id @default(uuid()) @db.Uuid
+  recipientId String    @db.Uuid
+  recipient   Profile   @relation("recipient", fields: [recipientId], references: [id], onDelete: Cascade)
+  actorId     String?   @db.Uuid
+  actor       Profile?  @relation("actor", fields: [actorId], references: [id], onDelete: Cascade)
+  /// e.g. "seat.applied", "connection.accepted". See server/notifications.
+  type        String
+  /// Sentence shown after the actor's name.
+  text        String
+  href        String
+  readAt      DateTime?
+  emailedAt   DateTime?
+  createdAt   DateTime  @default(now())
+
+  @@index([recipientId, createdAt(sort: Desc)])
+  @@index([emailedAt, createdAt])
+  @@schema("app")
+}
+
+/// Fixed-window counters, used when Upstash Redis isn't configured.
+model RateLimit {
+  key       String   @id
+  count     Int
+  expiresAt DateTime
+
+  @@index([expiresAt])
+  @@schema("app")
+}
+
+// ---------------------------------------------------------------------------
+// People: connections are mutual, follows are one-way, blocks end both.
+// ---------------------------------------------------------------------------
+
+enum ConnectionStatus {
+  PENDING
+  ACCEPTED
+
+  @@schema("app")
+}
+
+/// One row per pair, ids sorted, so A->B and B->A can't both exist.
+model Connection {
+  lowId         String           @db.Uuid
+  low           Profile          @relation("low", fields: [lowId], references: [id], onDelete: Cascade)
+  highId        String           @db.Uuid
+  high          Profile          @relation("high", fields: [highId], references: [id], onDelete: Cascade)
+  requestedById String           @db.Uuid
+  requestedBy   Profile          @relation("requestedBy", fields: [requestedById], references: [id], onDelete: Cascade)
+  status        ConnectionStatus @default(PENDING)
+  note          String?
+  createdAt     DateTime         @default(now())
+  acceptedAt    DateTime?
+
+  @@id([lowId, highId])
+  @@index([highId, status])
+  @@schema("app")
+}
+
+model ProfileFollow {
+  followerId String   @db.Uuid
+  follower   Profile  @relation("follower", fields: [followerId], references: [id], onDelete: Cascade)
+  followedId String   @db.Uuid
+  followed   Profile  @relation("followed", fields: [followedId], references: [id], onDelete: Cascade)
+  createdAt  DateTime @default(now())
+
+  @@id([followerId, followedId])
+  @@index([followedId])
+  @@schema("app")
+}
+
+model Block {
+  blockerId String   @db.Uuid
+  blocker   Profile  @relation("blocker", fields: [blockerId], references: [id], onDelete: Cascade)
+  blockedId String   @db.Uuid
+  blocked   Profile  @relation("blocked", fields: [blockedId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@id([blockerId, blockedId])
+  @@index([blockedId])
+  @@schema("app")
+}
+
+/// A community, open source project or company. Followed, never connected with.
+model Page {
+  id         String    @id @default(uuid()) @db.Uuid
+  slug       String    @unique
+  ownerId    String    @db.Uuid
+  owner      Profile   @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  name       String
+  about      String
+  websiteUrl String?
+  hiddenAt   DateTime?
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+
+  followers PageFollow[]
+
+  posts Post[]
+
+  @@index([ownerId])
+  @@schema("app")
+}
+
+model PageFollow {
+  followerId String   @db.Uuid
+  follower   Profile  @relation(fields: [followerId], references: [id], onDelete: Cascade)
+  pageId     String   @db.Uuid
+  page       Page     @relation(fields: [pageId], references: [id], onDelete: Cascade)
+  createdAt  DateTime @default(now())
+
+  @@id([followerId, pageId])
+  @@index([pageId])
+  @@schema("app")
+}
+
+// ---------------------------------------------------------------------------
+// Chat. Content is only ever read through the server; Realtime carries pings.
+// ---------------------------------------------------------------------------
+
+enum ConversationKind {
+  DIRECT
+  GROUP
+  /// A project's team room. Membership follows the team.
+  PROJECT
+
+  @@schema("app")
+}
+
+model Conversation {
+  id            String           @id @default(uuid()) @db.Uuid
+  kind          ConversationKind
+  title         String?
+  /// "<lowId>:<highId>" for DIRECT, so a pair has exactly one thread.
+  directKey     String?          @unique
+  projectId     String?          @unique @db.Uuid
+  project       Project?         @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  lastMessageAt DateTime         @default(now())
+  createdAt     DateTime         @default(now())
+
+  members  ConversationMember[]
+  messages Message[]
+
+  @@schema("app")
+}
+
+model ConversationMember {
+  conversationId String       @db.Uuid
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  profileId      String       @db.Uuid
+  profile        Profile      @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  joinedAt       DateTime     @default(now())
+  lastReadAt     DateTime     @default(now())
+  leftAt         DateTime?
+
+  @@id([conversationId, profileId])
+  @@index([profileId, leftAt])
+  @@schema("app")
+}
+
+model Message {
+  id             String       @id @default(uuid()) @db.Uuid
+  conversationId String       @db.Uuid
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  senderId       String       @db.Uuid
+  sender         Profile      @relation(fields: [senderId], references: [id], onDelete: Cascade)
+  body           String
+  /// Deleted by the sender or a moderator. The row stays so reports keep their evidence.
+  deletedAt      DateTime?
+  createdAt      DateTime     @default(now())
+
+  @@index([conversationId, createdAt(sort: Desc)])
+  @@schema("app")
+}
+
+// ---------------------------------------------------------------------------
+// Feed
+// ---------------------------------------------------------------------------
+
+model Post {
+  id        String    @id @default(uuid()) @db.Uuid
+  authorId  String    @db.Uuid
+  author    Profile   @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  /// Posted as a Page the author owns.
+  pageId    String?   @db.Uuid
+  page      Page?     @relation(fields: [pageId], references: [id], onDelete: Cascade)
+  /// An update about a project the author is on.
+  projectId String?   @db.Uuid
+  project   Project?  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  body      String
+  hiddenAt  DateTime?
+  createdAt DateTime  @default(now())
+
+  comments Comment[]
+  cheers   Cheer[]
+
+  @@index([createdAt(sort: Desc)])
+  @@index([authorId, createdAt(sort: Desc)])
+  @@index([pageId, createdAt(sort: Desc)])
+  @@index([projectId, createdAt(sort: Desc)])
+  @@schema("app")
+}
+
+model Comment {
+  id        String    @id @default(uuid()) @db.Uuid
+  postId    String    @db.Uuid
+  post      Post      @relation(fields: [postId], references: [id], onDelete: Cascade)
+  authorId  String    @db.Uuid
+  author    Profile   @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  body      String
+  hiddenAt  DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([postId, createdAt])
+  @@index([authorId])
+  @@schema("app")
+}
+
+model Cheer {
+  postId    String   @db.Uuid
+  post      Post     @relation(fields: [postId], references: [id], onDelete: Cascade)
+  profileId String   @db.Uuid
+  profile   Profile  @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@id([postId, profileId])
+  @@index([profileId])
+  @@schema("app")
+}
+
+// ---------------------------------------------------------------------------
+// Reputation
+// ---------------------------------------------------------------------------
+
+/// A connection or teammate vouching for one skill.
+model Endorsement {
+  fromId    String   @db.Uuid
+  from      Profile  @relation("endorser", fields: [fromId], references: [id], onDelete: Cascade)
+  toId      String   @db.Uuid
+  to        Profile  @relation("endorsed", fields: [toId], references: [id], onDelete: Cascade)
+  /// Lowercase skill name.
+  skill     String
+  createdAt DateTime @default(now())
+
+  @@id([fromId, toId, skill])
+  @@index([toId, skill])
+  @@schema("app")
+}
+
+/// Only between people who were on the same team. Shown once both have written, or after 14 days.
+model Review {
+  id              String    @id @default(uuid()) @db.Uuid
+  projectId       String    @db.Uuid
+  project         Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  fromId          String    @db.Uuid
+  from            Profile   @relation("reviewer", fields: [fromId], references: [id], onDelete: Cascade)
+  toId            String    @db.Uuid
+  to              Profile   @relation("reviewed", fields: [toId], references: [id], onDelete: Cascade)
+  wouldBuildAgain Boolean
+  body            String
+  hiddenAt        DateTime?
+  createdAt       DateTime  @default(now())
+
+  @@unique([projectId, fromId, toId])
+  @@index([toId])
+  @@index([fromId])
+  @@schema("app")
+}
+
+// ---------------------------------------------------------------------------
+// Moderation
+// ---------------------------------------------------------------------------
+
+enum ReportSource {
+  PERSON
+  AI
+
+  @@schema("app")
+}
+
+enum TargetType {
+  PROFILE
+  PROJECT
+  PAGE
+  POST
+  COMMENT
+  REVIEW
+  MESSAGE
+
+  @@schema("app")
+}
+
+enum ReportStatus {
+  OPEN
+  ACTIONED
+  DISMISSED
+
+  @@schema("app")
+}
+
+model Report {
+  id           String       @id @default(uuid()) @db.Uuid
+  source       ReportSource
+  reporterId   String?      @db.Uuid
+  reporter     Profile?     @relation("reporter", fields: [reporterId], references: [id], onDelete: SetNull)
+  targetType   TargetType
+  targetId     String       @db.Uuid
+  /// The person accountable for the content.
+  subjectId    String       @db.Uuid
+  subject      Profile      @relation("subject", fields: [subjectId], references: [id], onDelete: Cascade)
+  reason       String
+  detail       String?
+  /// The content as it was when reported, so editing or deleting it doesn't erase evidence.
+  snapshot     String
+  status       ReportStatus @default(OPEN)
+  /// "<reporter or ai>:<type>:<target>" while open: one open report each.
+  openKey      String?      @unique
+  resolvedById String?      @db.Uuid
+  resolvedBy   Profile?     @relation("resolver", fields: [resolvedById], references: [id], onDelete: SetNull)
+  resolvedAt   DateTime?
+  createdAt    DateTime     @default(now())
+
+  @@index([status, createdAt])
+  @@index([targetType, targetId])
+  @@index([subjectId])
+  @@index([reporterId])
+  @@schema("app")
+}
+
+/// Everything moderators (and the AI check) do. Never edited or deleted by the app.
+model AuditLog {
+  id         String      @id @default(uuid()) @db.Uuid
+  /// Null when the system acted.
+  actorId    String?     @db.Uuid
+  actor      Profile?    @relation("auditActor", fields: [actorId], references: [id], onDelete: SetNull)
+  action     String
+  targetType TargetType?
+  targetId   String?     @db.Uuid
+  subjectId  String?     @db.Uuid
+  subject    Profile?    @relation("auditSubject", fields: [subjectId], references: [id], onDelete: SetNull)
+  note       String?
+  createdAt  DateTime    @default(now())
+
+  @@index([createdAt(sort: Desc)])
+  @@index([subjectId])
+  @@index([actorId])
+  @@schema("app")
+}
+
+model PushSubscription {
+  id        String   @id @default(uuid()) @db.Uuid
+  profileId String   @db.Uuid
+  profile   Profile  @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  endpoint  String   @unique
+  p256dh    String
+  auth      String
+  createdAt DateTime @default(now())
+
+  @@index([profileId])
   @@schema("app")
 }

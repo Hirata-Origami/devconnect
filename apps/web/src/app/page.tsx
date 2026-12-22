@@ -73,6 +73,14 @@ export default function Home() {
           </Link>
           <span className="text-ink-quiet text-sm">Early beta</span>
         </div>
+        <p className="text-ink-quiet flex gap-5 text-sm">
+          <Link href="/rules" className="underline underline-offset-4">
+            Community rules
+          </Link>
+          <Link href="/privacy" className="underline underline-offset-4">
+            Privacy
+          </Link>
+        </p>
       </section>
 
       <section

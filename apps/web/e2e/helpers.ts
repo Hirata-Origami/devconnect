@@ -1,5 +1,6 @@
 import { randomBytes } from "node:crypto";
-import type { BrowserContext } from "@playwright/test";
+import { getDb, type Prisma } from "@devconnect/db";
+import type { Browser, BrowserContext, Page } from "@playwright/test";
 import { createServerClient } from "@supabase/ssr";
 import { createClient } from "@supabase/supabase-js";
 
@@ -64,4 +65,55 @@ export async function signIn(context: BrowserContext, user: TestUser, baseURL: s
   });
   if (error) throw error;
   await context.addCookies(jar.map((c) => ({ ...c, url: baseURL, sameSite: "Lax" as const })));
+}
+
+export interface Member extends TestUser {
+  handle: string;
+  name: string;
+}
+
+/** A throwaway user who has already onboarded. */
+export async function createMember(
+  name: string,
+  profile: Partial<Prisma.ProfileUncheckedCreateInput> = {},
+): Promise<Member> {
+  const user = await createTestUser();
+  const handle = `e2e-${user.id.slice(0, 12).replace("-", "")}`;
+  await getDb().profile.create({
+    data: {
+      id: user.id,
+      handle,
+      displayName: name,
+      roles: ["backend"],
+      birthDate: new Date("1990-01-01"),
+      ageBand: "ADULT",
+      ...profile,
+    },
+  });
+  return { ...user, handle, name };
+}
+
+/** A page in its own browser session, signed in as this member. */
+export async function pageAs(browser: Browser, user: TestUser, baseURL: string): Promise<Page> {
+  const context = await browser.newContext({ baseURL });
+  await signIn(context, user, baseURL);
+  return context.newPage();
+}
+
+/** Joins a private Realtime channel as this user and says whether the server let them in. */
+export async function canListen(user: TestUser, topic: string): Promise<boolean> {
+  const supabase = createClient(url, publishable, { auth: { persistSession: false } });
+  const { error } = await supabase.auth.signInWithPassword(user);
+  if (error) throw error;
+  await supabase.realtime.setAuth();
+  const allowed = await new Promise<boolean>((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error("Realtime never answered")), 15_000);
+    supabase.channel(topic, { config: { private: true } }).subscribe((status) => {
+      if (status !== "SUBSCRIBED" && status !== "CHANNEL_ERROR") return;
+      clearTimeout(timer);
+      resolve(status === "SUBSCRIBED");
+    });
+  });
+  await supabase.removeAllChannels();
+  return allowed;
 }

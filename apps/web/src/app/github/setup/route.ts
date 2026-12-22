@@ -12,7 +12,7 @@ import { bindInstallation, syncGitHubConnection } from "@/server/github/connecti
 export async function GET(request: NextRequest) {
   const { origin, searchParams } = request.nextUrl;
   const home = (status?: string) =>
-    NextResponse.redirect(new URL(status ? `/home?github=${status}` : "/home", origin));
+    NextResponse.redirect(new URL(status ? `/settings?github=${status}` : "/settings", origin));
 
   const supabase = await createClient();
   const { data } = await supabase.auth.getUser();

@@ -3,8 +3,10 @@
 import { getDb } from "@devconnect/db";
 import { redirect } from "next/navigation";
 import { createAdminClient, createClient } from "@/lib/supabase/server";
-import { decideAge } from "@/server/age";
+import { ADULT_AGE, MIN_AGE, decideAge } from "@/server/age";
+import { isUniqueViolation } from "@/server/errors";
 import { onboardingSchema } from "@/server/onboarding-schema";
+import { isAdultsOnly } from "@/server/platform";
 import { requireUser } from "@/server/session";
 
 export type OnboardingState = {
@@ -13,10 +15,6 @@ export type OnboardingState = {
   >;
   values?: Record<string, string>;
 };
-
-function isUniqueViolation(error: unknown): boolean {
-  return typeof error === "object" && error !== null && "code" in error && error.code === "P2002";
-}
 
 export async function completeOnboarding(
   _prev: OnboardingState,
@@ -41,15 +39,15 @@ export async function completeOnboarding(
   }
 
   const data = parsed.data;
-  const age = decideAge(data.birthDate);
+  const age = decideAge(data.birthDate, new Date(), isAdultsOnly() ? ADULT_AGE : MIN_AGE);
 
   if (age === "BLOCKED") {
-    // Under 13: keep nothing. Deleting the auth user also removes any profile (DB trigger).
+    // Too young: keep nothing. Deleting the auth user also removes any profile (DB trigger).
     const supabase = await createClient();
     await supabase.auth.signOut();
     const { error } = await createAdminClient().auth.admin.deleteUser(user.id);
     if (error)
-      console.error("Failed to delete under-13 account", { userId: user.id, error: error.message });
+      console.error("Failed to delete underage account", { userId: user.id, error: error.message });
     redirect("/not-eligible");
   }
 

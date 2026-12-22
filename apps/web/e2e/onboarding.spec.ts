@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { createTestUser, deleteTestUser, signIn, userExists, type TestUser } from "./helpers";
+import { createTestUser, deleteTestUser, signIn, userExists, type TestUser } from "./helpers.ts";
 
 function birthDateForAge(age: number): string {
   const d = new Date();
@@ -40,8 +40,11 @@ test.describe("onboarding", () => {
     await page.getByRole("button", { name: "Create profile" }).click();
 
     await expect(page).toHaveURL(/\/home$/);
+    await expect(page.getByText("Show what you've built")).toBeVisible();
+    await page.goto("/u/me");
     await expect(page.getByRole("heading", { name: "Test Builder" })).toBeVisible();
     await expect(page.getByText(`@${handle}`)).toBeVisible();
+    await page.goto("/settings");
     await expect(page.getByRole("button", { name: "Link GitHub" })).toBeVisible();
     await expect(page.getByText("Your account has extra protections")).toHaveCount(0);
   });
@@ -55,6 +58,7 @@ test.describe("onboarding", () => {
     await page.getByRole("button", { name: "Create profile" }).click();
 
     await expect(page).toHaveURL(/\/home$/);
+    await page.goto("/settings");
     await expect(page.getByText("Your account has extra protections")).toBeVisible();
   });
 

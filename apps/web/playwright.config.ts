@@ -8,7 +8,11 @@ const PORT = 3200;
 
 export default defineConfig({
   testDir: "./e2e",
-  fullyParallel: false,
+  fullyParallel: false, // files run side by side, tests in a file in order
+  workers: 4,
+  // The shared test database is a continent away: a page can take several round trips of 200 ms.
+  timeout: 90_000,
+  expect: { timeout: 20_000 },
   retries: process.env.CI ? 1 : 0,
   reporter: process.env.CI ? "github" : "list",
   use: {
@@ -26,7 +30,8 @@ export default defineConfig({
     },
   ],
   webServer: {
-    command: `pnpm exec next dev -p ${PORT}`,
+    // E2E_BUILT=1 tests the last `pnpm build`, which is faster and closer to production.
+    command: `pnpm exec next ${process.env.E2E_BUILT ? "start" : "dev"} -p ${PORT}`,
     url: `http://localhost:${PORT}`,
     reuseExistingServer: false,
     timeout: 120_000,

@@ -56,9 +56,9 @@ export async function linkGitHub() {
   const supabase = await createClient();
   const { data, error } = await supabase.auth.linkIdentity({
     provider: "github",
-    options: { redirectTo: `${await origin()}/auth/callback?next=/home` },
+    options: { redirectTo: `${await origin()}/auth/callback?next=/settings` },
   });
-  if (error || !data.url) redirect("/home?error=link");
+  if (error || !data.url) redirect("/settings?error=link");
   redirect(data.url);
 }
 

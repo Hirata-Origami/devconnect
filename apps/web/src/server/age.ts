@@ -15,8 +15,12 @@ export function ageOn(birthDate: Date, today: Date): number {
   return age;
 }
 
-export function decideAge(birthDate: Date, today: Date = new Date()): AgeDecision {
+export function decideAge(
+  birthDate: Date,
+  today: Date = new Date(),
+  minAge: number = MIN_AGE,
+): AgeDecision {
   const age = ageOn(birthDate, today);
-  if (age < MIN_AGE) return "BLOCKED";
+  if (age < minAge) return "BLOCKED";
   return age < ADULT_AGE ? "TEEN" : "ADULT";
 }
